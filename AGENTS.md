@@ -19,7 +19,7 @@ Read the smallest authoritative path for the task:
 | Ordinary skill execution | The selected `SKILL.md` and the command or reference it routes to; do not load repository authoring docs |
 | Any repository change | [CONTEXT-MAP.md](./CONTEXT-MAP.md) and [docs/README.md](./docs/README.md) |
 | Code or executable behavior change | [docs/develop/gates.md](./docs/develop/gates.md) plus the closest package README |
-| System architecture or historical decision | [docs/architecture/INDEX.md](./docs/architecture/INDEX.md), then only the relevant ADR |
+| Why a Skill boundary exists | That Skill's own `README.md`, when present |
 | Create a skill | System `skill-creator`, then `catalog/codex-skills/improve-skill/SKILL.md` |
 | Review or refactor a skill | `catalog/codex-skills/improve-skill/SKILL.md`; use `mattpocock-skills:grill-with-docs` when genuine design choices remain |
 | Architecture simplification, interface selection, or over-design review | `catalog/engineering/context-reduce/SKILL.md` |
@@ -35,7 +35,6 @@ maintain a duplicate skill list in this file.
 - private `codex_journal.md` and `codex_journal.d/`, when present in a
   development checkout, unless the user requests history;
 - `.tmp/`, caches, virtual environments, generated schemas, and test artifacts;
-- every ADR body when the index can route to one relevant decision;
 - unrelated skill references or package READMEs;
 - copied or vendored upstream material outside the task's explicit scope.
 
@@ -46,8 +45,17 @@ architecture authority.
 
 - Use the vocabulary from the relevant `CONTEXT.md`. Keep glossaries free of
   procedures, validation commands, and implementation decisions.
-- Record hard-to-reverse, non-obvious trade-offs in `docs/adr/`; update the ADR
-  index when status changes.
+- Keep no decision records. Code, tests, and the closest owning document are
+  the record of a decision. A choice they cannot express goes in a short
+  `README.md` in the owning Skill's directory, or in this file when it is
+  repository-wide.
+- Use the highest-level supported interface that owns the target state and can
+  prove the required post-condition. Add lower-level mechanization only for an
+  explicit, verifiable, high-value deterministic invariant that interface
+  lacks.
+- Session Management's `learn` and `doctor` are removed. Do not restore them as
+  a hidden command, alias, or fallback.
+- Private session and deployment data stays outside this repository.
 - Keep runtime skills thin: `SKILL.md` routes, command documents own semantic
   contracts, primitive packages expose mechanical APIs, and stable executable
   composition remains skill-owned orchestration.

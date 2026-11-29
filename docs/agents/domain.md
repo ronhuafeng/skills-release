@@ -12,11 +12,12 @@ Use each context as a glossary:
   decisions in a glossary;
 - use the established term in issues, code, tests, and proposals.
 
-Repository decisions live in [docs/adr/](../adr/), are classified by context,
-and are routed through the [ADR index](../architecture/INDEX.md). Read only
-decisions that touch the current work. If a proposal contradicts an accepted
-ADR, surface the conflict instead of silently overriding it.
+The repository keeps no decision records. Code, tests, and the closest owning
+document record a decision. A choice they cannot express lives in a short
+`README.md` in the owning Skill's directory, or in
+[AGENTS.md](../../AGENTS.md) when it is repository-wide. If a proposal
+contradicts one of those, surface the conflict instead of silently overriding
+it.
 
-Create a new context or ADR only when the domain boundary or a hard-to-reverse
-trade-off has actually been resolved. Missing template files are not work by
-themselves.
+Create a new context only when the domain boundary has actually been resolved.
+Missing template files are not work by themselves.

@@ -8,8 +8,8 @@ the question at hand; do not assemble current truth from every document.
 | Question | Authority |
 |----------|-----------|
 | What terms mean | [CONTEXT-MAP.md](../CONTEXT-MAP.md) and the relevant `CONTEXT.md` |
-| How domain terms and decisions are maintained | [agents/domain.md](./agents/domain.md) |
-| Why a system boundary exists | [architecture/INDEX.md](./architecture/INDEX.md) and the relevant ADR |
+| How domain terms are maintained | [agents/domain.md](./agents/domain.md) |
+| Why a Skill boundary exists | That Skill's own `README.md`, when present |
 | How a selected skill behaves | That skill's `SKILL.md`, command documents, and metadata |
 | How a primitive or orchestration API behaves | Its source and closest package README |
 | What validation a change requires | [develop/gates.md](./develop/gates.md) |
@@ -24,16 +24,16 @@ authority.
 ## Evidence classes
 
 - **Normative:** canonical vocabulary from the relevant glossary, and behavior
-  decisions from accepted ADRs, skill contracts, or API contracts. Change the
-  owning source deliberately when behavior changes.
+  decisions from `AGENTS.md`, Skill READMEs, skill contracts, or API
+  contracts. Change the owning source deliberately when behavior changes.
 - **Verified fact:** established by source, configuration, focused tests, or a
   scoped live run. Record it next to the component that owns the fact and state
   the scope when it is not universal.
 - **Working state:** issue content, `.tmp/` plans, private artifacts, and local
   wiring. Useful during execution, never current product truth.
-- **Historical:** private development journals, when present, and superseded
-  ADRs. They explain how the repository arrived here but must not reintroduce
-  removed behavior.
+- **Historical:** private development journals, when present, and Git
+  history. They explain how the repository arrived here but must not
+  reintroduce removed behavior.
 
 If a verified fact conflicts with a normative document, report the conflict.
 Do not silently turn an observation into a guarantee or edit metadata to make

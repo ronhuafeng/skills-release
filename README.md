@@ -39,7 +39,7 @@ Codex Plugin installation exposes `$engineering-agent-kit` and the five TOML tem
   Claude Code registers them as plugin subagents whose descriptions restrict
   delegation to explicit requests.
 - [`harnesses/`](harnesses/) contains reusable mechanical APIs used by Skills.
-- [`docs/`](docs/) contains current architecture and verification decisions.
+- [`docs/`](docs/) contains the documentation map and verification gates.
 
 The catalog and each Skill's metadata are the inventory. This README does not
 maintain a second Skill list.

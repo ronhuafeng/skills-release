@@ -1,7 +1,0 @@
-interface:
-  display_name: "Claude Session Management"
-  short_description: "Inventory and partition Claude Code sessions"
-  default_prompt: "Use $claude-session-management to inventory Claude Code sessions by lineage family or partition one session into material objectives."
-
-policy:
-  allow_implicit_invocation: false

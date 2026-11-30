@@ -25,7 +25,7 @@ This map explains how the main Skills relate. It is not a second catalog.
 | Manage Skill placement | [`skill-manager`](catalog/codex-skills/skill-manager/) |
 | Resume agent work when an external condition changes | [`rendezvous`](catalog/engineering/rendezvous/) |
 | Manage Codex sessions | [`session-management`](catalog/codex-sessions/session-management/) |
-| Inventory and partition Claude Code sessions | [`claude-session-management`](catalog/claude-sessions/claude-session-management/) |
+| Rebuild Claude Code sessions into clean sessions with lineage | [`claude-session-management`](catalog/engineering/claude-session-management/) |
 
 Codex Plugin installation exposes `$engineering-agent-kit` and the five TOML templates as Skill resources. It does **not** register subagents automatically: Codex discovers custom roles under the project's `.codex/agents/` or the user's `~/.codex/agents/`. Invoke `$engineering-agent-kit` to install selected templates into a target project without overwriting local customizations. External `$apple-design` and `$emil-design-eng` are not bundled.
 
@@ -94,6 +94,8 @@ marketplace snapshot. Read back the installed Plugin separately; marketplace
 refresh alone is not evidence that an installed cache advanced. Verify discovery
 in a new session. The plugin adds no MCP server, hook, or authentication requirement.
 It does not include `skill-manager` or `session-management`.
+It includes `claude-session-management`, which is invoked only explicitly and
+needs macOS with the Claude desktop app.
 
 Plugin installation does not install system tools or external Skills.
 `model-with-tla` still needs uv and Java 11+. `rendezvous` requires an environment-supported
@@ -141,7 +143,7 @@ use; some workflows also require external Skills or connected application tools.
 | `skill-manager` | The `skill-manager` executable; Git and an explicit profile or Fleet configuration |
 | `session-management` | The `session-management` executable; Codex App tools for app-owned operations |
 | `model-with-tla` | uv and Java 11+; the checker and TLA+ JAR ship inside the Skill |
-| `claude-session-management` | uv; the reader ships inside the Skill. macOS, with the Claude desktop app's session tools for app-owned state |
+| `claude-session-management` | macOS with the Claude desktop app and its session tools; an agent that can write and run scripts; Python 3 for the reference scripts |
 
 Build a required executable from a full checkout, not from the copied Skill
 directory. Shared source dependencies stay in this repository:

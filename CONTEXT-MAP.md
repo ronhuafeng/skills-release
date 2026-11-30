@@ -6,7 +6,7 @@
   harness primitives, and skill-owned orchestration.
 - [Session Management](./catalog/codex-sessions/session-management/CONTEXT.md)
   — session, rollout, journal, split, rename, and rehome language.
-- [Claude Session Management](./catalog/claude-sessions/claude-session-management/CONTEXT.md)
+- [Claude Session Management](./catalog/engineering/claude-session-management/CONTEXT.md)
   — Claude Code transcript, rewind chain, lineage family, turn, and partition
   language.
 

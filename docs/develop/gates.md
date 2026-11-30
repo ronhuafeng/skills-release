@@ -25,7 +25,7 @@ proves.
 | Plugin activation evaluation | Separate `verify` job **Plugin activation evaluation**. Report live activation as unavailable when no supported surface result is supplied. Package success is not activation success. |
 | Plugin release ladder | Separate `verify` job **Plugin release ladder**. From the repository root: `uv run --locked --project harnesses pytest release/plugin_build/tests/test_build.py release/plugin_build/tests/test_release.py`. These optional ZIP contracts do not prove marketplace installation. |
 | Session-management orchestration | From `catalog/codex-sessions/session-management/orchestration-go`: `GOWORK=off go test ./... -count=1`, `go vet ./...`, and build the command when executable wiring changes |
-| Claude-session-management orchestration | From `catalog/claude-sessions/claude-session-management/orchestration`: `uv run --locked pytest` |
+| Claude session-management reference scripts | Live: run the changed script on one real lineage family and require the check scripts of its command to exit 0. The scripts have no test suite; a transcript format this repository does not control makes the live store the only meaningful input. |
 | Skill metadata or routing | The closest metadata validator plus a real Codex discovery check when invocation behavior is claimed |
 | Host, registry, snapshot, session, or app mutation | Relevant Contract/Integration gates plus a scoped Live proof and post-mutation state readback |
 | Runtime installation | Build with `install-runtime` into an isolated directory; run the installed executable on bounded synthetic input outside the checkout; verify the user-visible result |

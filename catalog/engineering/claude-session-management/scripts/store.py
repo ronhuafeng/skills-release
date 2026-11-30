@@ -97,15 +97,17 @@ def read(meta, entry):
 
 
 def joined(meta, source):
+    """The joined timeline, and how many files share no chain record with the next."""
     files = [read(meta, e) for e in source["files"]]
-    out = []
+    out, unjoined = [], 0
     for cur, nxt in zip(files, files[1:]):
         ids = {r.uuid for r in nxt if r.uuid}
         cut = next((i for i, r in enumerate(cur) if r.uuid in ids), len(cur))
+        unjoined += cut == len(cur)
         while cut > 0 and cut < len(cur) and not cur[cut - 1].uuid:
             cut -= 1
         out += cur[:cut]
-    return out + files[-1]
+    return out + files[-1], unjoined
 
 
 def enqueue_rule(seq, i):
@@ -187,7 +189,7 @@ class Member:
     def __init__(self, ms, sid, cache):
         self.sid, self.meta = sid, ms[sid]
         self.source = freeze(self.meta)
-        self.timeline = joined(self.meta, self.source) if self.source else []
+        self.timeline, self.unjoined = joined(self.meta, self.source) if self.source else ([], 0)
         cache[sid] = {r.uuid for r in self.timeline if r.uuid}
         inherited, p = set(), parent(self.meta)
         while p in ms:
@@ -207,6 +209,7 @@ def eligibility(m, mem, days, now):
     if mem.source is None:
         return ["missing transcript"]
     if mem.tail_open: reasons.append("open tail")
+    if mem.unjoined: reasons.append("rewind chain may hold abandoned files")
     if days > 0 and m.get("lastActivityAt", m["createdAt"]) >= now - days * 86_400_000:
         reasons.append(f"active in the last {days:g} days")
     if m.get("worktreePath"): reasons.append("holds a worktree")

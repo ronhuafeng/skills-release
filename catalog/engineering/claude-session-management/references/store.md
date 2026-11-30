@@ -141,8 +141,8 @@ message of a session. The later file shares no `uuid` with the earlier files,
 carries none of their snapshot records, and names them with `via: "clear"`.
 The rule keeps the earlier files whole, though the rewind abandoned all of
 them. Nothing observed in the transcript tells this from a cleared
-conversation, so when the last file of a chain shares no `uuid` with the one
-before it, report that the earlier files may be abandoned and ask.
+conversation, so a session is not eligible when a file of its rewind chain
+shares no `uuid` with the next.
 
 Unknown: a rewind to a message before a compaction that is not the first
 message, and what a cleared conversation writes.

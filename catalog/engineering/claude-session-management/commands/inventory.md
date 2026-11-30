@@ -34,6 +34,9 @@ not_eligible          reasons
 A member is not eligible when any of these holds:
 
 - `open tail`;
+- `rewind chain may hold abandoned files`: a file of its rewind chain shares
+  no chain record with the next, so the joined timeline may keep what a rewind
+  to the first message abandoned;
 - `active in the last <n> days`: `lastActivityAt` is that recent. Use 3 days
   unless the user asks to include sessions they are still using;
 - `holds a worktree`;

@@ -22,8 +22,8 @@ record's `cwd`; when none is, the session is not eligible.
 
 A transcript that no app session record names is not an orphan. Sessions
 started from a terminal or through the SDK have no record, and they may be
-the only copy of someone's work. No command of this Skill removes or moves
-one. A side directory, file-history directory, or `session-env` directory
+the only copy of someone's work. No command of this Skill removes one, and
+only `relocate` moves one, on an explicit request. A side directory, file-history directory, or `session-env` directory
 whose transcript is gone is a different thing: nothing can open it, though a
 family's records may still refer to files in it.
 

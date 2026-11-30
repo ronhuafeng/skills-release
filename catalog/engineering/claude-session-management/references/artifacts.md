@@ -221,6 +221,20 @@ a copy whose side-file references were already `repointed`. `holder` is
 `null` for a file found in a side directory without a transcript. `scope` is every transcript file id of the family, rewind chains
 included. `rewritten` lists the transcripts whose references were repointed.
 
+The checkpoint receipt lists what was restored:
+
+```json
+{ "created": [ { "source": "<absolute path>", "created": "<absolute path>", "sha256": "..." } ] }
+```
+
+The relocate receipt, written before the first file and after each transcript:
+
+```json
+{ "status": "started | partial | moved", "destination": "<project>/.claude",
+  "moved": [ { "source": "<absolute path>", "created": "<absolute path>", "sha256": "..." } ],
+  "error": "only when partial" }
+```
+
 ## Stage of a staging root
 
 | Stage | Evidence | Next |

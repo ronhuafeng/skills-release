@@ -1,7 +1,7 @@
 interface:
   display_name: "Claude Session Management"
   short_description: "Rebuild Claude Code sessions with lineage"
-  default_prompt: "Use $claude-session-management to inventory, partition, rebuild, install, retire, or rehome Claude Code sessions."
+  default_prompt: "Use $claude-session-management to inventory, partition, rebuild, install, retire, rehome, restore checkpoints of, or relocate Claude Code sessions."
 
 policy:
   allow_implicit_invocation: false

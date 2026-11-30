@@ -122,3 +122,23 @@ After the originals are removed:
   line that differs is equal to its backup line once each transcript file id
   of the family is replaced by one token.
 - H11. Each moved file exists where the records now point.
+
+## Checkpoints
+
+- K1. Every restored file exists and has the digest of its source, which is
+  still there.
+- K2. Every restored file is under the id of exactly one transcript, and that
+  transcript names it.
+- K3. Every restored file's modification time is within five seconds of a
+  `backupTime` that transcript records for it.
+
+## Relocate
+
+- L1. Every moved file exists inside the destination with the recorded
+  digest, and its original is gone.
+- L2. Every line of every moved transcript parses, and no transcript of that
+  id remains in `<config>/projects/`.
+- L3. The index lists exactly the transcripts under the destination's
+  `projects/`.
+- L4. When the destination is in a git repository, git reports nothing under
+  its `.claude/projects/` or `.claude/file-history/`.

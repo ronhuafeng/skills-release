@@ -216,7 +216,9 @@ family, written before the first copy and again after each file:
 ```
 
 `already_there` is present only when the owner's place already held the file:
-`same` content, or a `longer` subagent transcript that begins with this one. `scope` is every transcript file id of the family, rewind chains
+`same` content, a `longer` subagent transcript that begins with this one, or
+a copy whose side-file references were already `repointed`. `holder` is
+`null` for a file found in a side directory without a transcript. `scope` is every transcript file id of the family, rewind chains
 included. `rewritten` lists the transcripts whose references were repointed.
 
 ## Stage of a staging root

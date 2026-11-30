@@ -48,8 +48,12 @@ for owner, items in by_owner.items():
         if digest(src) != c["source_sha256"]:
             fail.append(("H2 source changed", src))
         if c["kind"] == "subagents" and c["name"].endswith(".jsonl"):
-            a = [json.loads(l) for l in open(src, errors="replace").read().split("\n") if l.strip()]
-            b = [json.loads(l) for l in open(dst, errors="replace").read().split("\n") if l.strip()]
+            ta, tb = open(src, errors="replace").read(), open(dst, errors="replace").read()
+            if c.get("already_there") == "repointed":     # the copy that was there had its side-file references repointed already
+                side = re.compile(r"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(subagents|tool-results|workflows)/")
+                ta, tb = side.sub(r"/ID/\1/", ta), side.sub(r"/ID/\1/", tb)
+            a = [json.loads(l) for l in ta.split("\n") if l.strip()]
+            b = [json.loads(l) for l in tb.split("\n") if l.strip()]
             if len(a) != len(b) and not (c.get("already_there") == "longer" and len(a) < len(b)):
                 fail.append(("H3 record count differs", dst)); continue
             for x, y in zip(a, b):

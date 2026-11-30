@@ -34,8 +34,10 @@ command out.
 ## Decide each file's owner
 
 List the side files of every member, from the side directory of every file in
-its rewind chain. The owner of a side file is the first that applies, trying
-the member that holds it before the rest of the family:
+its rewind chain. List also the files of every side directory in the members'
+project directories that has no transcript: an earlier reorganization may
+have left the family's files there. The owner of a side file is the first
+that applies, trying the member that holds it before the rest of the family:
 
 1. the member whose own records launched the subagent (`toolUseId`, else
    `agentId`), for the subagent's three files;
@@ -46,7 +48,10 @@ the member that holds it before the rest of the family:
 4. the owner of the subagent whose transcript names the file;
 5. the member that holds it now.
 
-Files whose owner is the member that holds them stay where they are.
+Files whose owner is the member that holds them stay where they are. So does
+a file in a directory without a transcript that no member uses: it may belong
+to another family. Report how many there are; this command never removes
+them.
 
 ## Before the mutation
 
@@ -63,8 +68,9 @@ session.
    record it in the receipt. When the place is taken, the family held the
    file twice. Keep the one file and record `already_there`: `same` when the
    content is equal, `longer` when the owner's subagent transcript begins with
-   every record of this one and goes on. Anything else is a different file:
-   stop.
+   every record of this one and goes on, `repointed` when the two differ only
+   in the session id of side-file references, which an earlier run already
+   repointed in the owner's copy. Anything else is a different file: stop.
 2. **Check the copies**: H1 to H5.
 3. **Repoint.** In each transcript in scope, replace
    `/<old-id>/<kind>/<name>` with `/<owner-id>/<kind>/<name>` for every moved

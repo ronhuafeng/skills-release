@@ -16,6 +16,7 @@ Keep <out-dir> and <backup-dir> in a temporary directory.
 import collections, glob, hashlib, json, os, re, subprocess, sys
 import store as sm
 
+SIDE_PATH = re.compile(rb"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(subagents|tool-results|workflows)/")
 TOKEN = re.compile(r'toolu_[A-Za-z0-9_]+|"agentId":\s*"([A-Za-z0-9_-]+)"')
 
 
@@ -37,7 +38,23 @@ def assign(prefix):
                     pos = raw.find(marker, pos + 1)
         tools[s], agents_seen[s], rests[s] = t, a, r
     files = {s: sm.side_files(members[s]) for s in live}
-    order = lambda holder: [holder] + [s for s in live if s != holder]
+    # a side directory whose transcript is gone holds files too; they have no holder among the members
+    known = {f["id"] for s in live for f in members[s].source["files"]}
+    for project in sorted({members[s].project for s in live}):
+        for d in sorted(glob.glob(os.path.join(sm.PROJECTS, project, "*", ""))):
+            cli = os.path.basename(d.rstrip(os.sep))
+            if cli in known or cli == "memory" or os.path.exists(d.rstrip(os.sep) + ".jsonl"):
+                continue
+            items = []
+            for kind in sm.KINDS:
+                for root, _, names in os.walk(os.path.join(d, kind)):
+                    for fn in names:
+                        full = os.path.join(root, fn)
+                        items.append({"from": cli, "kind": kind, "name": os.path.relpath(full, os.path.join(d, kind)), "path": full})
+            if items:
+                files["no transcript:" + cli] = items
+    order = lambda holder: ([holder] if holder in live else []) + [s for s in live if s != holder]
+    here = lambda holder: holder if holder in live else None
 
     groups = collections.defaultdict(list)             # (holder, from, agent) -> files
     for s, items in files.items():
@@ -67,13 +84,14 @@ def assign(prefix):
         for key in groups:
             if key in owner_of_agent:
                 continue
-            pk = by_agent.get((key[0], meta[key].get("parentAgentId")))
+            pa = meta[key].get("parentAgentId")
+            pk = by_agent.get((key[0], pa)) or next((k for k in owner_of_agent if k[2] == pa), None)
             if pk in owner_of_agent:
                 owner_of_agent[key], why[key], progress = owner_of_agent[pk], "launched by a subagent it holds", True
     out = []
     for key, items in groups.items():
         for it in items:
-            it["owner"], it["why"] = owner_of_agent.get(key, key[0]), why.get(key, "no reference found")
+            it["owner"], it["why"] = owner_of_agent.get(key, here(key[0])), why.get(key, "no reference found")
             out.append(it)
     agent_text = {}
 
@@ -92,7 +110,7 @@ def assign(prefix):
             else:
                 needle = f"/{kind}/{name}"
                 via = next((k for k in groups if k in owner_of_agent and needle in text(k)), None)
-                it["owner"], it["why"] = (owner_of_agent[via], "named by a subagent it holds") if via else (s, "no reference found")
+                it["owner"], it["why"] = (owner_of_agent[via], "named by a subagent it holds") if via else (here(s), "no reference found")
             out.append(it)
     return ms, members, out
 
@@ -104,9 +122,11 @@ def target(members, it):
 
 def cmd_plan(prefix):
     ms, members, items = assign(prefix)
-    moves = [i for i in items if i["owner"] != i["holder"]]
-    print("side files", len(items), "| with their user", len(items) - len(moves),
-          "| to move", len(moves), "| bytes", sum(os.path.getsize(i["path"]) for i in moves))
+    moves = [i for i in items if i["owner"] and i["owner"] != i["holder"]]
+    nobody = [i for i in items if not i["owner"]]          # in a directory without a transcript, used by no member
+    print("side files", len(items), "| with their user", len(items) - len(moves) - len(nobody),
+          "| to move", len(moves), "| bytes", sum(os.path.getsize(i["path"]) for i in moves),
+          "| without a transcript and used by no member", len(nobody))
     print("reasons", dict(collections.Counter(i["why"] for i in items)))
     per = collections.Counter(i["owner"] for i in moves)
     for s, n in per.most_common():
@@ -160,7 +180,7 @@ def cmd_apply(prefix, out, running_file):
     ms, members, items, moves = cmd_plan(prefix)
     if not moves:
         print("nothing to move"); return
-    guard(ms, sm.family_of(ms, moves[0]["holder"]), running_file)
+    guard(ms, sm.family_of(ms, moves[0]["owner"]), running_file)
     rp = os.path.join(out, "receipt.json")
     if os.path.exists(rp):
         receipt = json.load(open(rp))
@@ -168,7 +188,7 @@ def cmd_apply(prefix, out, running_file):
         receipt.pop("error", None)
     else:
         os.makedirs(out, exist_ok=False)
-        receipt = {"status": "started", "family": sm.family_of(ms, moves[0]["holder"])[0], "copied": []}
+        receipt = {"status": "started", "family": sm.family_of(ms, moves[0]["owner"])[0], "copied": []}
     recorded = {c["source"] for c in receipt["copied"]}
     save = lambda: json.dump(receipt, open(rp, "w"), ensure_ascii=False, indent=1)
     save()
@@ -185,6 +205,8 @@ def cmd_apply(prefix, out, running_file):
                     entry["already_there"] = "same"
                 elif it["name"].endswith(".jsonl") and data.endswith(b"\n") and there.startswith(data):
                     entry["already_there"] = "longer"      # the owner's copy went on after this one was taken
+                elif it["name"].endswith(".jsonl") and SIDE_PATH.sub(rb"/ID/\1/", there) == SIDE_PATH.sub(rb"/ID/\1/", data):
+                    entry["already_there"] = "repointed"   # the owner's copy already had its references repointed
                 else:
                     raise SystemExit(f"a different file already has this place: {dst}")
             else:
@@ -193,7 +215,7 @@ def cmd_apply(prefix, out, running_file):
                 with os.fdopen(fd, "wb") as f:
                     f.write(data)
             receipt["copied"].append({"source": it["path"], "source_sha256": sm.sha(it["path"]), "created": dst,
-                                      "owner": it["owner"], "holder": it["holder"], "kind": it["kind"], "name": it["name"],
+                                      "owner": it["owner"], "holder": it["holder"] if it["holder"] in members else None, "kind": it["kind"], "name": it["name"],
                                       "why": it["why"], **entry})
             save()
         receipt["status"] = "copied"

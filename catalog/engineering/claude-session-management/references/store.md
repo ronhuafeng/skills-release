@@ -20,6 +20,13 @@ is not an ASCII letter or digit replaced by `-`. When a `cli-session-id` has a
 transcript in more than one project directory, use the one named after the
 record's `cwd`; when none is, the session is not eligible.
 
+A transcript that no app session record names is not an orphan. Sessions
+started from a terminal or through the SDK have no record, and they may be
+the only copy of someone's work. No command of this Skill removes or moves
+one. A side directory, file-history directory, or `session-env` directory
+whose transcript is gone is a different thing: nothing can open it, though a
+family's records may still refer to files in it.
+
 `<config>` is `$CLAUDE_CONFIG_DIR`, else `~/.claude`. `<app-data>` is
 `~/Library/Application Support/Claude` on macOS. Stop when there is not exactly
 one account and organization folder, unless the user names one.
@@ -194,7 +201,9 @@ A backup name is unique only under one id: two sessions can hold different
 content under the same name. So a backup is taken only from the directory of
 the transcript file whose snapshot record names it, never found by name
 elsewhere. A snapshot record may name a backup that is held nowhere; report
-the count and go on.
+the count and go on. Observed: a backup file's modification time equals the
+`backupTime` of the record that names it, within seconds, which tells the
+right file from a namesake.
 
 A session has a **live process** when a file in `<config>/sessions/` names its
 transcript file id and that `pid` is alive. The app keeps one for a session

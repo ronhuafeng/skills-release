@@ -100,7 +100,9 @@ After the copy, before any transcript is rewritten:
 - H2. Every `source` still has `source_sha256`.
 - H3. A created subagent transcript equals its source record for record,
   apart from `sessionId`, which is the owner's; with `already_there: longer`
-  it may hold further records after them. Any other created file is
+  it may hold further records after them, and with `already_there: repointed`
+  the two are compared with the session id in every side-file reference
+  replaced by one token. Any other created file is
   byte-identical to its source.
 - H4. The owner uses the file: a file of its rewind chain holds the launching
   `toolUseId` or the agent id, or names the tool result or workflow file; or

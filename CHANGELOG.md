@@ -7,7 +7,7 @@ versions.
 
 - Add `$page-to-stitch-screen` to turn an existing page into a Google Stitch screen with matching layout, copy, and colors.
 - Add `$engineering-agent-kit` and five reusable Codex subagent templates; explicit project installation avoids unsupported automatic Plugin agent registration.
-- Add `$claude-session-management` to rebuild Claude Code sessions into clean sessions with real lineage: inventory by lineage family, partition into material objectives, rebuild with carry summaries and side files into a staging root, install beside the sources, retire the sources through the Claude app, and move side files beside the session that uses them. It ships in the `ronhuafeng-engineering` Plugin.
+- Add `$claude-session-management` to rebuild Claude Code sessions into clean sessions with real lineage: inventory by lineage family, partition into material objectives, rebuild with carry summaries and side files into a staging root, install beside the sources, retire the sources through the Claude app, and move side files beside the session that uses them. It can also restore file checkpoints and move transcripts the app does not manage into their project. It ships in the `ronhuafeng-engineering` Plugin.
 
 ## 0.2.0 - 2026-10-08
 

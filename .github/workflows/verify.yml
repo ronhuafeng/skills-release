@@ -31,6 +31,8 @@ jobs:
           catalog/codex-skills/skill-manager/orchestration/tests
       - run: uv run --locked pytest
         working-directory: catalog/engineering/model-with-tla/orchestration
+      - run: uv run --locked pytest
+        working-directory: catalog/claude-sessions/claude-session-management/orchestration
 
   plugin-distribution:
     name: Plugin distribution contracts

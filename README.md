@@ -25,6 +25,7 @@ This map explains how the main Skills relate. It is not a second catalog.
 | Manage Skill placement | [`skill-manager`](catalog/codex-skills/skill-manager/) |
 | Resume agent work when an external condition changes | [`rendezvous`](catalog/engineering/rendezvous/) |
 | Manage Codex sessions | [`session-management`](catalog/codex-sessions/session-management/) |
+| Inventory and partition Claude Code sessions | [`claude-session-management`](catalog/claude-sessions/claude-session-management/) |
 
 Codex Plugin installation exposes `$engineering-agent-kit` and the five TOML templates as Skill resources. It does **not** register subagents automatically: Codex discovers custom roles under the project's `.codex/agents/` or the user's `~/.codex/agents/`. Invoke `$engineering-agent-kit` to install selected templates into a target project without overwriting local customizations. External `$apple-design` and `$emil-design-eng` are not bundled.
 
@@ -140,6 +141,7 @@ use; some workflows also require external Skills or connected application tools.
 | `skill-manager` | The `skill-manager` executable; Git and an explicit profile or Fleet configuration |
 | `session-management` | The `session-management` executable; Codex App tools for app-owned operations |
 | `model-with-tla` | uv and Java 11+; the checker and TLA+ JAR ship inside the Skill |
+| `claude-session-management` | uv; the reader ships inside the Skill. macOS, with the Claude desktop app's session tools for app-owned state |
 
 Build a required executable from a full checkout, not from the copied Skill
 directory. Shared source dependencies stay in this repository:

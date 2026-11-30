@@ -1,0 +1,23 @@
+[project]
+name = "claude-session-management-orchestration"
+version = "0.1.0"
+description = "Read-only transcript evidence and plan validation for the claude-session-management Agent Contract."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+claude-sessions = "claude_session_management_orchestration.__main__:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

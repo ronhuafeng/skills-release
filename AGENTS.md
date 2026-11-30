@@ -23,7 +23,8 @@ Read the smallest authoritative path for the task:
 | Create a skill | System `skill-creator`, then `catalog/codex-skills/improve-skill/SKILL.md` |
 | Review or refactor a skill | `catalog/codex-skills/improve-skill/SKILL.md`; use `mattpocock-skills:grill-with-docs` when genuine design choices remain |
 | Architecture simplification, interface selection, or over-design review | `catalog/engineering/context-reduce/SKILL.md` |
-| Session work | `catalog/codex-sessions/session-management/SKILL.md` and its selected command |
+| Codex session work | `catalog/codex-sessions/session-management/SKILL.md` and its selected command |
+| Claude Code session work | `catalog/claude-sessions/claude-session-management/SKILL.md` and its selected command |
 | Issues or PRDs | [docs/agents/issue-tracker.md](./docs/agents/issue-tracker.md) |
 | Installation or release | [README.md](./README.md) and [release/README.md](./release/README.md) |
 

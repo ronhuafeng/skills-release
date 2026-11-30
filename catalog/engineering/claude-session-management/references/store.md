@@ -110,8 +110,9 @@ order:
 These rules have one correct result. Apply them exactly.
 
 **Rewind chain.** The files of a session are `priorCliSessionIds` in order,
-then `cliSessionId`. Each later file repeats the part of its predecessor that
-follows the last compaction, then continues.
+then `cliSessionId`. Each later file repeats the chain records of its
+predecessor from the last compaction up to the rewind point, then continues. A
+rewind to the first message repeats nothing.
 
 **Joined timeline.** For each file but the last, keep its records up to the
 first chain record whose `uuid` also appears in the next file, and move that
@@ -119,10 +120,32 @@ cut back over any sidecar records directly before it. A file that shares no
 `uuid` with the next is kept whole. Then append the last file whole. Chain records of a file that are
 in no kept part were abandoned at a rewind.
 
-Assumed, not observed since this document was written: the two rules above
-were derived from sessions that no longer exist. Before relying on them for a
-session with `priorCliSessionIds`, confirm on that session that each later
-file repeats records of its predecessor, and stop if it does not.
+Observed on app rewinds, where the joined timeline equals the conversation the
+app shows:
+
+- Two rewinds in a row, no compaction. Each later file repeats its
+  predecessor's chain records from the first one up to the rewind point, with
+  the same `uuid`s and its own `sessionId`. It repeats no sidecar record except
+  the predecessor's `file-history-snapshot` records. Nothing of an earlier file
+  is kept.
+- A rewind to a message after a compaction. The later file starts at the
+  predecessor's last `compact_boundary` record. The predecessor's records
+  before the compaction are kept.
+- A later file holds a `derived-from` record naming each earlier file of the
+  chain with `via: "fork"`. This record alone does not tell a rewind from a
+  fork; `priorCliSessionIds` does. A compaction adds one naming the file itself
+  with `via: "compact"`.
+
+Observed, and the joined timeline is wrong for it: a rewind to the first
+message of a session. The later file shares no `uuid` with the earlier files,
+carries none of their snapshot records, and names them with `via: "clear"`.
+The rule keeps the earlier files whole, though the rewind abandoned all of
+them. Nothing observed in the transcript tells this from a cleared
+conversation, so when the last file of a chain shares no `uuid` with the one
+before it, report that the earlier files may be abandoned and ask.
+
+Unknown: a rewind to a message before a compaction that is not the first
+message, and what a cleared conversation writes.
 
 **Inherited prefix.** A chain record is inherited when its `uuid` appears in
 the joined timeline of an ancestor (the parent, its parent, and so on).

@@ -25,6 +25,7 @@ This map explains how the main Skills relate. It is not a second catalog.
 | Manage Skill placement | [`skill-manager`](catalog/codex-skills/skill-manager/) |
 | Resume agent work when an external condition changes | [`rendezvous`](catalog/engineering/rendezvous/) |
 | Manage Codex sessions | [`session-management`](catalog/codex-sessions/session-management/) |
+| Learn a scoped project preference or method from agent sessions | [`learn`](catalog/learning/learn/SKILL.md) |
 | Rebuild Claude Code sessions into clean sessions with lineage | [`claude-session-management`](catalog/engineering/claude-session-management/) |
 
 Codex Plugin installation exposes `$engineering-agent-kit` and the five TOML templates as Skill resources. It does **not** register subagents automatically: Codex discovers custom roles under the project's `.codex/agents/` or the user's `~/.codex/agents/`. Invoke `$engineering-agent-kit` to install selected templates into a target project without overwriting local customizations. External `$apple-design` and `$emil-design-eng` are not bundled.

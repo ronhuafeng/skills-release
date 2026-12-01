@@ -24,6 +24,8 @@ jobs:
       - run: python -m pip install uv==0.6.6
       - run: uv run --locked pytest
         working-directory: harnesses
+      - name: Check standalone learn and session adapters
+        run: python -B -m unittest discover -s catalog/learning/learn/tests
       - run: >-
           uv run --python 3.11.11 --python-preference only-managed --locked
           --project catalog/codex-skills/skill-manager/orchestration
@@ -117,7 +119,7 @@ jobs:
           mkdir "$RUNNER_TEMP/installed-skills"
           cd "$RUNNER_TEMP/installed-skills"
           npx -y skills@1.5.23 add "$GITHUB_WORKSPACE" --agent codex \
-            --skill session-management --skill skill-manager --skill model-with-tla -y
+            --skill session-management --skill skill-manager --skill model-with-tla --skill learn -y
       - run: ./install-runtime skill-manager "$RUNNER_TEMP/bin"
       - run: ./install-runtime session-management "$RUNNER_TEMP/bin"
       - name: Read synthetic input outside the checkout
@@ -125,6 +127,7 @@ jobs:
         run: |
           test -f .agents/skills/session-management/SKILL.md
           test -f .agents/skills/skill-manager/SKILL.md
+          python3 .agents/skills/learn/scripts/learn.py inspect
           .agents/skills/model-with-tla/.tools/tla-check --help
           printf '%s\n' '{"type":"installation_probe"}' > probe.jsonl
           "$RUNNER_TEMP/bin/session-management" rollout "$(pwd -P)/probe.jsonl" > observed.jsonl

@@ -109,12 +109,16 @@ type partitionActiveTurn struct {
 }
 
 type partitionScanState struct {
-	ActiveTurn         *partitionActiveTurn `json:"active_turn,omitempty"`
-	OpenCalls          map[string]string    `json:"open_calls"`
-	SawTurn            bool                 `json:"saw_turn"`
-	FirstUserLine      int                  `json:"first_user_line"`
-	EligibleCandidates int                  `json:"eligible_candidates"`
-	LastRecordLine     int                  `json:"last_record_line"`
+	ActiveTurn *partitionActiveTurn `json:"active_turn,omitempty"`
+	OpenCalls  map[string]string    `json:"open_calls"`
+	// DetachedCalls are calls still open when a later task_started closed
+	// their projected turn. Codex may persist their output inside the next
+	// turn; that output closes the detached call and opens nothing.
+	DetachedCalls      map[string]string `json:"detached_calls,omitempty"`
+	SawTurn            bool              `json:"saw_turn"`
+	FirstUserLine      int               `json:"first_user_line"`
+	EligibleCandidates int               `json:"eligible_candidates"`
+	LastRecordLine     int               `json:"last_record_line"`
 }
 
 type partitionCandidateFact struct {
@@ -123,7 +127,7 @@ type partitionCandidateFact struct {
 }
 
 func newPartitionScanState() partitionScanState {
-	return partitionScanState{OpenCalls: map[string]string{}}
+	return partitionScanState{OpenCalls: map[string]string{}, DetachedCalls: map[string]string{}}
 }
 
 func InspectPartition(ctx context.Context, req PartitionInspectRequest) (PartitionWindow, error) {
@@ -334,6 +338,9 @@ func decodePartitionContinuation(value string) (partitionContinuation, error) {
 	if cursor.State.OpenCalls == nil {
 		cursor.State.OpenCalls = map[string]string{}
 	}
+	if cursor.State.DetachedCalls == nil {
+		cursor.State.DetachedCalls = map[string]string{}
+	}
 	return cursor, nil
 }
 
@@ -504,7 +511,12 @@ func (state *partitionScanState) consume(
 			// The first matching output closes the call; later custom outputs are
 			// notifications and cannot establish a new open call by themselves.
 			callType, exists := state.OpenCalls[tool.CallID]
-			if !exists {
+			if detachedType, detached := state.DetachedCalls[tool.CallID]; !exists && detached {
+				if tool.Type != detachedType+"_output" {
+					return nil, nil, fmt.Errorf("%s:%d: tool call %s has invalid source order or variant pairing", path, record.Line, tool.CallID)
+				}
+				delete(state.DetachedCalls, tool.CallID)
+			} else if !exists {
 				if tool.Type != "custom_tool_call_output" {
 					return nil, nil, fmt.Errorf("%s:%d: tool call %s has invalid source order or variant pairing", path, record.Line, tool.CallID)
 				}
@@ -514,7 +526,9 @@ func (state *partitionScanState) consume(
 				delete(state.OpenCalls, tool.CallID)
 			}
 		} else {
-			if _, exists := state.OpenCalls[tool.CallID]; exists {
+			_, open := state.OpenCalls[tool.CallID]
+			_, detached := state.DetachedCalls[tool.CallID]
+			if open || detached {
 				return nil, nil, fmt.Errorf("%s:%d: tool call_id has multiple call records", path, record.Line)
 			}
 			state.OpenCalls[tool.CallID] = tool.Type
@@ -534,6 +548,9 @@ func (state *partitionScanState) consume(
 			// A still-open call blocks this boundary, then belongs to the closed
 			// projection rather than poisoning every later boundary.
 			crossesTool := len(state.OpenCalls) > 0
+			for callID, callType := range state.OpenCalls {
+				state.DetachedCalls[callID] = callType
+			}
 			clear(state.OpenCalls)
 			state.SawTurn = true
 			state.ActiveTurn = &partitionActiveTurn{

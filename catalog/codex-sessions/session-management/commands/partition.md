@@ -23,6 +23,10 @@ produce the compact validated plan shared by journal and split.
 
 ## Inspect every window
 
+The source must be a plain single-file rollout. For a thread stored
+compressed, in segments, or on a history base, run
+[`store materialize`](store.md) and inspect it in that work home.
+
 Start with the explicit source:
 
 ```text
@@ -57,6 +61,10 @@ repeated code-mode custom outputs remain valid notifications. A call without a
 matching output blocks a crossed candidate. The final receipt sets
 `tail_open: true` when the frozen prefix ends with an active projected Turn or
 unresolved call.
+
+A call still open when a later `task_started` closes its turn is detached. Its
+output may arrive inside the next turn; that output closes it and opens
+nothing. The turn that started across the open call is not a legal cut.
 
 Inspection stops without a receipt when a function output has no matching call,
 the source lacks a persisted user message, or no legal first part anchor exists.

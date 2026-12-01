@@ -74,16 +74,19 @@ func rehomeSession(ctx context.Context, request RehomeRequest, dependencies reho
 	if err != nil {
 		return RehomeResult{}, &invalidRehomeRequestError{err: err}
 	}
-	sourcePath, err := rollout.ResolveSessionFile(codexHome, request.ThreadID, false)
+	sourceFile, err := rollout.ResolveThreadHistory(codexHome, request.ThreadID, false)
 	if err != nil {
 		return RehomeResult{}, fmt.Errorf("resolve active source rollout: %w", err)
 	}
-	sourceContent, err := os.ReadFile(sourcePath)
+	sourcePath := sourceFile.Path
+	// The digest covers the uncompressed history, so Codex compressing the
+	// source while rehome runs does not count as a change.
+	sourceContent, err := rollout.ReadHistoryContent(sourcePath)
 	if err != nil {
 		return RehomeResult{}, fmt.Errorf("read source rollout: %w", err)
 	}
 	sourceSHA256 := hashBytes(sourceContent)
-	relativePath, err := filepath.Rel(codexHome, sourcePath)
+	relativePath, err := filepath.Rel(codexHome, strings.TrimSuffix(sourcePath, ".zst"))
 	if err != nil || relativePath == "." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) ||
 		!strings.HasPrefix(relativePath, "sessions"+string(filepath.Separator)) {
 		return RehomeResult{}, fmt.Errorf("source rollout is outside active sessions: %s", sourcePath)
@@ -109,7 +112,7 @@ func rehomeSession(ctx context.Context, request RehomeRequest, dependencies reho
 	if settings.Model == "" {
 		return RehomeResult{}, fmt.Errorf("source rollout has no persisted current model")
 	}
-	content, err := rollout.RebindResumeAndIndexedCWD(sourcePath, request.CWD)
+	content, err := rollout.RebindResumeAndIndexedCWDBytes(sourcePath, sourceContent, request.CWD)
 	if err != nil {
 		return RehomeResult{}, fmt.Errorf("rebind Default Resume CWD and Indexed Thread CWD: %w", err)
 	}
@@ -166,14 +169,15 @@ func verifyActiveRehomeSource(request RehomeResult) error {
 	if err != nil {
 		return err
 	}
-	activePath, err := rollout.ResolveSessionFile(codexHome, request.ThreadID, false)
+	activeFile, err := rollout.ResolveThreadHistory(codexHome, request.ThreadID, false)
 	if err != nil {
 		return fmt.Errorf("resolve active source rollout: %w", err)
 	}
-	if !sameExistingPath(activePath, request.SourceRolloutPath) {
+	activePath := activeFile.Path
+	if !rollout.SameHistoryFile(activePath, request.SourceRolloutPath) {
 		return fmt.Errorf("active source rollout path=%s, want %s", activePath, request.SourceRolloutPath)
 	}
-	content, err := os.ReadFile(activePath)
+	content, err := rollout.ReadHistoryContent(activePath)
 	if err != nil {
 		return fmt.Errorf("read active source rollout: %w", err)
 	}

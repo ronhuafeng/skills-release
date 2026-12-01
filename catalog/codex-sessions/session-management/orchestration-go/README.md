@@ -1,6 +1,7 @@
 # session-management orchestration-go
 
-Skill-owned Go orchestration for rollout, rename, partition, split, and rehome.
+Skill-owned Go orchestration for rollout, rename, partition, split, rehome, and
+store.
 
 ## Install
 
@@ -11,7 +12,7 @@ modules required to build the executable.
 Runtime uses only:
 
 ```text
-session-management <rollout|rename|partition|split|rehome> [arguments]
+session-management <rollout|rename|partition|split|rehome|rebind|store> [arguments]
 ```
 
 ## Partition and split
@@ -59,7 +60,8 @@ flowchart LR
 ```
 
 `split execute` rederives the exact plan and rejects an open tail or unsupported
-source lineage before creating UUIDv7 identities. It streams the frozen source
+source lineage before creating UUIDv7 identities, each dated by the first
+source record of its part. It streams the frozen source
 prefix into one current part, calculates range and output proofs incrementally,
 validates every expected output line, independently verifies standalone
 metadata and dense generated ordinals, rechecks that prefix, and publishes the
@@ -92,6 +94,38 @@ manifest-order execution, no-clobber installation, at-most-once effects within
 one command invocation, stop-after-failure behavior, and the absence of
 rollback or staging deletion. It does not model app-server restart. Activation
 after restart is allowed only after an exact `notLoaded` readback.
+
+## Store
+
+`store digest` lists every active root thread with its first and last user
+messages and last final answers, clipped, reading compressed and segmented
+history in one stream; it is the evidence for `mark`. `store inventory` reads the first record of every stored history file and
+returns threads, their files, and lineage families. `store materialize` writes
+one thread as a plain self-contained rollout into a work home; partition and
+split run there. `store stage` builds a complete replacement session tree:
+untouched threads are cloned byte for byte, a split source is replaced by its
+manifest parts, threads that name it are re-pointed, and threads based on a
+changed thread are flattened. It publishes with one no-replace rename and
+writes `stage-manifest.json`. `store check-stage` re-derives the verdict from
+the source home and the staged tree and shares no decision with the builder.
+`store names export` lists names from a scratch copy of the source state
+database; `store names apply` sets them through the staged home's app-server
+and reads them back. `store carry` copies the state databases with the
+`sqlite3` command while Codex is quit, edits only the copies, and verifies them
+by a fresh read. `store swap` reruns the stage check, refuses while Codex
+runs, and moves the old session tree and databases aside, and the staged tree
+and carried databases in, under a receipt written before and after every
+rename. The semantic contract is in
+[`commands/store.md`](../commands/store.md).
+
+On macOS a copied file is a copy-on-write clone, so staging an unchanged store
+uses no additional space and later writes to either side stay separate.
+
+## Rebind
+
+`rebind` requires Codex to be quit, checks that the target is a main checkout
+with Git, resumes the thread once with the target `cwd`, updates its Git
+metadata, and reads it back through a fresh app-server.
 
 ## Other command ownership
 

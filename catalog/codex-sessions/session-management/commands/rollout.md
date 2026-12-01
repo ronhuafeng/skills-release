@@ -13,7 +13,11 @@ session-management rollout <session-id-or-path> [--include-archived] [--filter <
 
 A rollout path must be absolute and clean. A session id is resolved only when
 `CODEX_HOME` is explicitly set to an absolute clean path; the command does not
-discover a home directory. ID lookup searches active sessions first. Add
+discover a home directory. ID lookup searches active sessions first and finds
+only plain single-file rollouts; for any other thread it names the stored file
+and stops. A compressed file can be selected by its absolute path. Write a
+segmented or based thread out with [`store materialize`](store.md) and select
+it in that work home. Add
 `--include-archived` to search archived sessions second.
 
 Filters use persisted JSON field names. Fields within one object are recursive

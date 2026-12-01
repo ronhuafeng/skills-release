@@ -89,12 +89,8 @@ func validateSplitRootMeta(meta rollout.SessionMetaLine, sessionID string) error
 	if meta.ID != sessionID || meta.SessionID != sessionID {
 		return fmt.Errorf("source filename, id, and session_id must identify the same session")
 	}
-	if meta.ForkedFromID != nil {
-		return fmt.Errorf("split does not support forked_from_id lineage")
-	}
-	if meta.ForkedFromOrdinal != nil {
-		return fmt.Errorf("split does not support forked_from_ordinal_exclusive lineage")
-	}
+	// A fork that carries its complete history is a valid source: its fork
+	// source is provenance, not a dependency. Generated parts drop it.
 	if meta.ParentThreadID != nil {
 		return fmt.Errorf("split does not support parent_thread_id lineage")
 	}

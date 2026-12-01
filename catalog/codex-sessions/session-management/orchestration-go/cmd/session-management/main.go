@@ -39,8 +39,14 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if len(args) > 0 && args[0] == "rehome" {
 		return runRehome(ctx, args[1:], stdin, stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "rebind" {
+		return runRebind(ctx, args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "store" {
+		return runStore(args[1:], stdout, stderr)
+	}
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "usage: session-management <rollout|rename|partition|split|rehome> ...")
+		fmt.Fprintln(stderr, "usage: session-management <rollout|rename|partition|split|rehome|rebind|store> ...")
 		return exitInvalid
 	}
 	if args[0] == "rename" {
@@ -387,4 +393,126 @@ func encode(writer io.Writer, value any) error {
 	encoder := json.NewEncoder(writer)
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(value)
+}
+
+func runStore(args []string, stdout, stderr io.Writer) int {
+	const usage = "usage: session-management store <inventory | digest [--include-archived] | materialize <thread-id> --output-codex-home <path> | stage --output-codex-home <path> [--split-manifest <path>]... | check-stage --output-codex-home <path> | names export --scratch-home <path> [--split-manifest <path>]... | names apply --names <file> | carry --staged-home <path> --rebuilt-home <path> --output-dir <path> | swap --staged-home <path> --receipt <path> [--state-dir <path>]>"
+	codexHome := os.Getenv("CODEX_HOME")
+	if !filepath.IsAbs(codexHome) || codexHome != filepath.Clean(codexHome) {
+		fmt.Fprintln(stderr, "CODEX_HOME must be an absolute clean path")
+		return exitInvalid
+	}
+	var result any
+	var err error
+	switch {
+	case (len(args) == 1 || (len(args) == 2 && args[1] == "--include-archived")) && args[0] == "digest":
+		result, err = sessionmanagement.DigestStore(codexHome, len(args) == 2)
+	case len(args) == 1 && args[0] == "inventory":
+		result, err = sessionmanagement.InspectStore(codexHome)
+	case len(args) == 4 && args[0] == "materialize" && args[2] == "--output-codex-home":
+		result, err = sessionmanagement.MaterializeThread(codexHome, args[1], args[3])
+	case len(args) >= 3 && len(args)%2 == 1 && args[0] == "stage" && args[1] == "--output-codex-home":
+		request := sessionmanagement.StageRequest{CodexHome: codexHome, OutputCodexHome: args[2]}
+		for position := 3; position < len(args); position += 2 {
+			if args[position] != "--split-manifest" {
+				fmt.Fprintln(stderr, usage)
+				return exitInvalid
+			}
+			request.SplitManifests = append(request.SplitManifests, args[position+1])
+		}
+		result, err = sessionmanagement.StageStore(request)
+	case len(args) == 3 && args[0] == "check-stage" && args[1] == "--output-codex-home":
+		var check sessionmanagement.StageCheck
+		check, err = sessionmanagement.CheckStage(codexHome, args[2])
+		result = check
+		if err == nil && len(check.Problems) > 0 {
+			if encodeErr := encode(stdout, check); encodeErr != nil {
+				fmt.Fprintln(stderr, encodeErr)
+			}
+			return exitBlocked
+		}
+	case len(args) >= 4 && len(args)%2 == 0 && args[0] == "names" && args[1] == "export" && args[2] == "--scratch-home":
+		manifests := []string{}
+		for position := 4; position < len(args); position += 2 {
+			if args[position] != "--split-manifest" {
+				fmt.Fprintln(stderr, usage)
+				return exitInvalid
+			}
+			manifests = append(manifests, args[position+1])
+		}
+		result, err = sessionmanagement.ExportNames(context.Background(), codexHome, args[3], manifests)
+	case (len(args) == 5 || (len(args) == 7 && args[5] == "--state-dir")) && args[0] == "swap" && args[1] == "--staged-home" && args[3] == "--receipt":
+		stateDir := ""
+		if len(args) == 7 {
+			stateDir = args[6]
+		}
+		var receipt sessionmanagement.SwapReceipt
+		receipt, err = sessionmanagement.SwapStore(codexHome, args[2], args[4], stateDir)
+		result = receipt
+		if err != nil {
+			if encodeErr := encode(stdout, receipt); encodeErr != nil {
+				fmt.Fprintln(stderr, encodeErr)
+			}
+		}
+	case len(args) == 7 && args[0] == "carry" && args[1] == "--staged-home" && args[3] == "--rebuilt-home" && args[5] == "--output-dir":
+		var carried sessionmanagement.CarryResult
+		carried, err = sessionmanagement.CarryState(sessionmanagement.CarryRequest{
+			CodexHome: codexHome, StagedHome: args[2], RebuiltHome: args[4], OutputDir: args[6],
+		})
+		result = carried
+		if err == nil && len(carried.Problems) > 0 {
+			if encodeErr := encode(stdout, carried); encodeErr != nil {
+				fmt.Fprintln(stderr, encodeErr)
+			}
+			return exitBlocked
+		}
+	case len(args) == 4 && args[0] == "names" && args[1] == "apply" && args[2] == "--names":
+		var names map[string]string
+		if names, err = sessionmanagement.ReadNames(args[3]); err == nil {
+			var applied sessionmanagement.NamesApplyResult
+			applied, err = sessionmanagement.ApplyNames(context.Background(), codexHome, names)
+			result = applied
+			if err == nil && len(applied.Mismatch) > 0 {
+				if encodeErr := encode(stdout, applied); encodeErr != nil {
+					fmt.Fprintln(stderr, encodeErr)
+				}
+				return exitBlocked
+			}
+		}
+	default:
+		fmt.Fprintln(stderr, usage)
+		return exitInvalid
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitBlocked
+	}
+	if err := encode(stdout, result); err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitBlocked
+	}
+	return exitSuccess
+}
+
+func runRebind(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) != 3 || args[1] != "--cwd" {
+		fmt.Fprintln(stderr, "usage: session-management rebind <thread-id> --cwd <absolute-main-checkout>")
+		return exitInvalid
+	}
+	codexHome := os.Getenv("CODEX_HOME")
+	if !filepath.IsAbs(codexHome) || codexHome != filepath.Clean(codexHome) {
+		fmt.Fprintln(stderr, "CODEX_HOME must be an absolute clean path")
+		return exitInvalid
+	}
+	result, err := sessionmanagement.RebindThread(ctx, sessionmanagement.RebindRequest{
+		CodexHome: codexHome, ThreadID: args[0], CWD: args[2],
+	})
+	if encodeErr := encode(stdout, result); encodeErr != nil {
+		fmt.Fprintln(stderr, encodeErr)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitBlocked
+	}
+	return exitSuccess
 }

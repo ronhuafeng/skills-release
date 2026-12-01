@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	rollout "github.com/ronhuafeng/skills/harnesses/codex/rollout-go"
 )
 
 const (
@@ -142,8 +144,9 @@ func validateRolloutParentDirectories(root string, destinationDirectory string) 
 	return nil
 }
 
+// localRolloutIDCollision reports whether a home already stores any history
+// file of the thread: plain, compressed, or a later segment.
 func localRolloutIDCollision(codexHome string, threadID string) (bool, error) {
-	suffix := "-" + threadID + ".jsonl"
 	for _, root := range []string{
 		filepath.Join(codexHome, "sessions"),
 		filepath.Join(codexHome, "archived_sessions"),
@@ -155,7 +158,7 @@ func localRolloutIDCollision(codexHome string, threadID string) (bool, error) {
 				}
 				return walkErr
 			}
-			if !entry.IsDir() && strings.HasSuffix(entry.Name(), suffix) {
+			if file, ok := rollout.ParseHistoryFilename(entry.Name()); !entry.IsDir() && ok && file.ThreadID == threadID {
 				return errRolloutIDCollision
 			}
 			return nil
@@ -181,13 +184,12 @@ func installSSHRollout(ctx context.Context, request rolloutInstallRequest) (stri
 	destinationDirectory := filepath.Dir(destinationPath)
 	temporaryPath := destinationPath + ".install-" + uuid.NewString()
 	expectedHash := hashBytes(request.Content)
-	namePattern := "*-" + request.ThreadID + ".jsonl"
 
 	scriptLines := []string{
 		"set -eu",
 		"test -d " + quotePOSIX(request.CWD),
 		"test -d " + quotePOSIX(remoteCodexHome),
-		"if { for root in " + quotePOSIX(filepath.Join(remoteCodexHome, "sessions")) + " " + quotePOSIX(filepath.Join(remoteCodexHome, "archived_sessions")) + `; do test ! -d "$root" || find "$root" -type f -name ` + quotePOSIX(namePattern) + ` -print -quit; done; } | grep -q .; then echo 'destination already contains thread id' >&2; exit 17; fi`,
+		"if { for root in " + quotePOSIX(filepath.Join(remoteCodexHome, "sessions")) + " " + quotePOSIX(filepath.Join(remoteCodexHome, "archived_sessions")) + `; do test ! -d "$root" || find "$root" -type f \( -name ` + quotePOSIX("*-"+request.ThreadID+".jsonl") + ` -o -name ` + quotePOSIX("*-"+request.ThreadID+".jsonl.zst") + ` -o -name ` + quotePOSIX("*-"+request.ThreadID+"_*.jsonl*") + ` \) -print -quit; done; } | grep -q .; then echo 'destination already contains thread id' >&2; exit 17; fi`,
 	}
 	scriptLines = append(scriptLines, remoteRolloutParentGuard(remoteCodexHome, destinationDirectory)...)
 	scriptLines = append(scriptLines,

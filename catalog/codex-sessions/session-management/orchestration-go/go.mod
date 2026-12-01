@@ -4,6 +4,7 @@ go 1.23.0
 
 require (
 	github.com/google/uuid v1.6.0
+	github.com/klauspost/compress v1.18.0
 	github.com/ronhuafeng/llm-go/codexsdk v0.7.0
 	github.com/ronhuafeng/skills/harnesses/codex/rollout-go v0.0.0
 	golang.org/x/sys v0.34.0

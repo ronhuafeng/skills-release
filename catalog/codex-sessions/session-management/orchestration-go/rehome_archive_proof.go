@@ -55,21 +55,28 @@ func VerifyRehomeSourceArchive(ctx context.Context, request RehomeArchiveProofRe
 		ArchivedPath: archivedPath,
 		SourceSHA256: request.SourceSHA256,
 	}
-	if _, err := os.Stat(request.SourceRolloutPath); !os.IsNotExist(err) {
-		if err == nil {
-			return proof, fmt.Errorf("active source rollout still exists after app archive")
+	for _, candidate := range []string{
+		strings.TrimSuffix(request.SourceRolloutPath, ".zst"),
+		strings.TrimSuffix(request.SourceRolloutPath, ".zst") + ".zst",
+	} {
+		if _, err := os.Stat(candidate); !os.IsNotExist(err) {
+			if err == nil {
+				return proof, fmt.Errorf("active source rollout still exists after app archive")
+			}
+			return proof, fmt.Errorf("inspect active source after app archive: %w", err)
 		}
-		return proof, fmt.Errorf("inspect active source after app archive: %w", err)
 	}
 	proof.SourceRemoved = true
-	resolved, err := rollout.ResolveSessionFile(codexHome, request.ThreadID, true)
+	resolvedFile, err := rollout.ResolveThreadHistory(codexHome, request.ThreadID, true)
 	if err != nil {
 		return proof, fmt.Errorf("resolve archived source rollout: %w", err)
 	}
-	if !sameExistingPath(resolved, archivedPath) {
-		return proof, fmt.Errorf("archived source rollout path=%s, want %s", resolved, archivedPath)
+	if !resolvedFile.Archived || !rollout.SameHistoryFile(resolvedFile.Path, archivedPath) {
+		return proof, fmt.Errorf("archived source rollout path=%s, want %s", resolvedFile.Path, archivedPath)
 	}
-	content, err := os.ReadFile(archivedPath)
+	archivedPath = resolvedFile.Path
+	proof.ArchivedPath = archivedPath
+	content, err := rollout.ReadHistoryContent(archivedPath)
 	if err != nil {
 		return proof, fmt.Errorf("read archived source rollout: %w", err)
 	}

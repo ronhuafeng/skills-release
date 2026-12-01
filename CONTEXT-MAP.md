@@ -5,7 +5,8 @@
 - [Personal Skills](./CONTEXT.md) — shared language for reusable skills,
   harness primitives, and skill-owned orchestration.
 - [Session Management](./catalog/codex-sessions/session-management/CONTEXT.md)
-  — session, rollout, journal, split, rename, and rehome language.
+  — session, rollout, journal, split, rename, mark, rehome, rebind, and store
+  language.
 - [Claude Session Management](./catalog/engineering/claude-session-management/CONTEXT.md)
   — Claude Code transcript, rewind chain, lineage family, turn, and partition
   language.

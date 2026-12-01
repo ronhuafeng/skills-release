@@ -11,13 +11,22 @@ install those sessions into one registered Codex App project.
 - Read [partition.md](partition.md) and obtain one validated `PartitionPlan`
   before execute.
 - Split requires `receipt.tail_open: false`.
-- Split accepts a self-contained root rollout. It stops on fork, subagent, or
-  external history lineage because the manifest binds only one physical source.
+- Split accepts a plain self-contained rollout: a root, or a fork that carries
+  its complete history. It stops on a subagent source and on a history base,
+  because the manifest binds only one physical source. A thread stored
+  compressed, segmented, or on a history base is first written out by
+  [`store materialize`](store.md); split that work-home rollout.
+- Generated parts carry no lineage. The threads that named the source as
+  spawn parent or fork source are repaired by [`store stage`](store.md), not
+  by split.
 - Every raw body record belongs to exactly one generated rollout. Generated
   metadata and Goal identities must agree with each generated session id.
 - A paginated source must have complete dense ordinals. Each generated rollout
   starts again at ordinal `0` and has a fresh context-window identity. Legacy
   sources remain ordinal-free.
+- A generated session is identified and dated by the time of its first source
+  record, not by when the split ran. It keeps the source's `source` and
+  `thread_source`, so Codex lists it where it listed the source.
 - The source rollout, live Codex home, SQLite, indexes, and visible task state
   remain unchanged.
 - Materialization occurs only on an explicit split request and publishes only

@@ -98,9 +98,13 @@ func prepareSplitWrite(selected SelectedRollout, derived []PartitionPlanPart, ou
 		return splitWritePlan{}, fmt.Errorf("source session id must be a canonical UUID")
 	}
 	manifestPath := filepath.Join(outputHome, "split-manifest-"+selected.SessionID+".json")
+	started, err := partStartTimes(selected, derived)
+	if err != nil {
+		return splitWritePlan{}, err
+	}
 	parts := make([]splitPreparedPart, 0, len(derived))
 	for _, sourcePart := range derived {
-		id, err := uuid.NewV7()
+		id, err := uuidV7At(started[sourcePart.StartSourceLine])
 		if err != nil {
 			return splitWritePlan{}, err
 		}
@@ -421,4 +425,56 @@ func hashBytes(value []byte) string {
 func pathInside(root string, candidate string) bool {
 	relative, err := filepath.Rel(root, candidate)
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+// partStartTimes returns, for each part, the timestamp of its first source
+// record. A generated part is identified and dated by when its work began,
+// not by when the split ran.
+func partStartTimes(selected SelectedRollout, derived []PartitionPlanPart) (map[int]time.Time, error) {
+	wanted := map[int]bool{}
+	for _, part := range derived {
+		wanted[part.StartSourceLine] = true
+	}
+	started := map[int]time.Time{}
+	_, err := rollout.ScanRange(
+		selected.Path,
+		rollout.ScanCursor{NextLine: 1},
+		selected.ThroughSourceOffset,
+		func(record rollout.Record, _ rollout.ScanCursor) (bool, error) {
+			if !wanted[record.Line] {
+				return true, nil
+			}
+			if record.Envelope == nil {
+				return false, fmt.Errorf("%s:%d: part start record has no envelope", selected.Path, record.Line)
+			}
+			stamp, ok := rollout.ParseTimestamp(record.Envelope.Timestamp)
+			if !ok {
+				return false, fmt.Errorf("%s:%d: part start record has no RFC3339 timestamp", selected.Path, record.Line)
+			}
+			started[record.Line] = stamp
+			return true, nil
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(started) != len(wanted) {
+		return nil, fmt.Errorf("a part start line lies outside the selected source prefix")
+	}
+	return started, nil
+}
+
+// uuidV7At returns a random UUIDv7 whose embedded time is the given instant.
+func uuidV7At(instant time.Time) (uuid.UUID, error) {
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	milliseconds := uint64(instant.UnixMilli())
+	for index := 0; index < 6; index++ {
+		id[index] = byte(milliseconds >> (8 * (5 - index)))
+	}
+	id[6] = (id[6] & 0x0f) | 0x70
+	id[8] = (id[8] & 0x3f) | 0x80
+	return id, nil
 }

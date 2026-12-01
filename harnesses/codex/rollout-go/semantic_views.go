@@ -35,6 +35,11 @@ func decodeToolRecord(
 	default:
 		return kind, "", false, nil
 	}
+	if _, present := object["call_id"]; !present &&
+		(kind == "function_call_output" || kind == "custom_tool_call_output") {
+		// An output that names no call is a notification; it closes nothing.
+		return kind, "", false, nil
+	}
 	callID, err = decodeRequiredString(object, "call_id")
 	if err != nil {
 		return "", "", true, fmt.Errorf("tool record call_id: %w", err)
@@ -77,6 +82,12 @@ func (record Record) TurnRecord() (*TurnRecord, error) {
 	switch kind {
 	case "user_message":
 		return &TurnRecord{Type: kind}, nil
+	case "item_completed":
+		_, content, err := record.completedItemKind()
+		if err != nil || content != ContentUser {
+			return nil, err
+		}
+		return &TurnRecord{Type: "user_message"}, nil
 	case "task_started", "task_complete":
 		var payload struct {
 			TurnID *string `json:"turn_id"`
@@ -162,11 +173,15 @@ func (record Record) ProjectGeneratedSession(
 			"agent_role",
 			"agent_type",
 			"agent_path",
-			"thread_source",
 		} {
 			delete(payload, field)
 		}
-		payload["source"] = json.RawMessage(`"mcp"`)
+		// A generated session keeps the source session's origin, so Codex lists
+		// it where it listed the source. Only a subagent origin is lineage.
+		var threadSource string
+		if json.Unmarshal(payload["thread_source"], &threadSource) == nil && threadSource == "subagent" {
+			delete(payload, "thread_source")
+		}
 		if ordinal == nil {
 			payload["history_mode"] = json.RawMessage(`"legacy"`)
 		} else {

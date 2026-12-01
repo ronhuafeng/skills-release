@@ -27,6 +27,30 @@ A human-facing view of persisted user and assistant messages. It is a derived
 view and never replaces the Raw Rollout Lines.
 _Avoid_: complete rollout, response transcript
 
+**History File**:
+One stored file of a thread's persisted history. A thread has one per history
+segment, and a stored file may be compressed.
+_Avoid_: the rollout, session file
+
+**History Base**:
+The byte prefix of another History File that precedes the records of the file
+naming it.
+_Avoid_: parent session, fork source
+
+**Materialized Rollout**:
+One plain self-contained copy of a thread's complete current history, written
+outside the source home for the byte-bound commands.
+_Avoid_: decompressed file, export
+
+**Lineage Family**:
+The threads joined by spawn parent, fork source, or History Base.
+_Avoid_: project, thread group
+
+**Staged Tree**:
+A complete replacement set of History Files built in a new home from a source
+home and zero or more split manifests.
+_Avoid_: backup, staging Codex home of one split
+
 **Selected Rollout**:
 One explicitly selected rollout and the fixed source revision used by a
 read-only or mutation plan. Later append-only records are outside that selected
@@ -94,6 +118,16 @@ _Avoid_: destination default model
 The provider selected by the destination app-server for the destination
 workspace at execution time.
 _Avoid_: source provider, global assumption
+
+**Kind Mark**:
+The `[kind]` prefix of a root session's name, one of 开发, 修复, 讨论, 调研,
+or 维护, naming the kind of work the session mainly did.
+_Avoid_: tag, label, category field
+
+**Session Rebind**:
+Same-identity change of a local root thread's working directory through the
+native resume override, with its Git metadata set to the target checkout.
+_Avoid_: rehome, handoff, cwd edit
 
 **Session Rehome**:
 Same-identity session relocation to a valid working directory on a registered

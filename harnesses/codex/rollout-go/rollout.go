@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -213,11 +214,33 @@ func (e *StructuralError) Error() string {
 }
 
 // Scan visits every Raw Rollout Line in source order without retaining the
-// complete file.
+// complete file. A compressed history file is read through decompression.
 func Scan(path string, visit func(Record) error) error {
-	return jsonl.Scan(path, func(line jsonl.Line) error {
-		return visit(recordFromLine(line))
-	})
+	if !strings.HasSuffix(path, ".zst") {
+		return jsonl.Scan(path, func(line jsonl.Line) error {
+			return visit(recordFromLine(line))
+		})
+	}
+	reader, err := OpenHistoryFile(path)
+	if err != nil {
+		return err
+	}
+	buffered := bufio.NewReaderSize(reader, 1<<20)
+	for lineNumber := 1; ; lineNumber++ {
+		raw, readErr := buffered.ReadBytes('\n')
+		if readErr != nil && readErr != io.EOF {
+			return errors.Join(readErr, reader.Close())
+		}
+		raw = bytes.TrimRight(raw, "\n")
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if err := visit(recordFromLine(jsonl.Line{Path: path, Number: lineNumber, Raw: raw})); err != nil {
+				return errors.Join(err, reader.Close())
+			}
+		}
+		if readErr == io.EOF {
+			return reader.Close()
+		}
+	}
 }
 
 func scanBytes(path string, content []byte, visit func(Record) error) error {
@@ -529,7 +552,7 @@ func decodeOptionalString(object map[string]json.RawMessage, field string) (stri
 // RebindResumeAndIndexedCWD reads one rollout snapshot and returns its rebound
 // transport projection.
 func RebindResumeAndIndexedCWD(path string, cwd string) ([]byte, error) {
-	content, err := os.ReadFile(path)
+	content, err := ReadHistoryContent(path)
 	if err != nil {
 		return nil, err
 	}
@@ -797,6 +820,9 @@ func (record Record) Content() (*ContentRecord, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode event_msg: %w", err)
 	}
+	if kind == "item_completed" {
+		return record.completedItemContent()
+	}
 	if kind != "user_message" && kind != "agent_message" && kind != "thread_goal_updated" {
 		return nil, nil
 	}
@@ -864,6 +890,73 @@ func (record Record) Content() (*ContentRecord, error) {
 		}, nil
 	}
 	return nil, nil
+}
+
+// completedItem is the paginated-history form of one visible message: an
+// item_completed event whose item is a UserMessage or an AgentMessage.
+type completedItem struct {
+	Item *struct {
+		Type    string  `json:"type"`
+		Phase   *string `json:"phase"`
+		Content []struct {
+			Type         string          `json:"type"`
+			Text         *string         `json:"text"`
+			TextElements json.RawMessage `json:"text_elements"`
+		} `json:"content"`
+	} `json:"item"`
+}
+
+func (record Record) completedItemKind() (completedItem, ContentKind, error) {
+	var payload completedItem
+	if err := json.Unmarshal(record.Envelope.Payload, &payload); err != nil {
+		return completedItem{}, "", fmt.Errorf("decode event_msg.item_completed: %w", err)
+	}
+	if payload.Item == nil {
+		return completedItem{}, "", fmt.Errorf("decode event_msg.item_completed: item is required")
+	}
+	switch payload.Item.Type {
+	case "UserMessage":
+		return payload, ContentUser, nil
+	case "AgentMessage":
+		if payload.Item.Phase != nil {
+			switch *payload.Item.Phase {
+			case "commentary":
+				return payload, ContentCommentary, nil
+			case "final_answer":
+				return payload, ContentFinal, nil
+			}
+		}
+	}
+	return payload, "", nil
+}
+
+func (record Record) completedItemContent() (*ContentRecord, error) {
+	payload, kind, err := record.completedItemKind()
+	if err != nil || kind == "" {
+		return nil, err
+	}
+	if _, ok := ParseTimestamp(record.Envelope.Timestamp); !ok {
+		return nil, fmt.Errorf("decode event_msg.item_completed: timestamp must be RFC3339")
+	}
+	text := []string{}
+	var elements json.RawMessage
+	for _, part := range payload.Item.Content {
+		if part.Text != nil {
+			text = append(text, *part.Text)
+		}
+		if elements == nil && hasElements(part.TextElements) {
+			elements = part.TextElements
+		}
+	}
+	return &ContentRecord{
+		SourceLine: record.Line, Timestamp: record.Envelope.Timestamp, Kind: kind,
+		Text: strings.Join(text, "\n"), TextElements: elements,
+	}, nil
+}
+
+func hasElements(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) && !bytes.Equal(trimmed, []byte("[]"))
 }
 
 func decodeContentMessage(record Record, kind ContentKind) (ContentRecord, error) {
@@ -1098,6 +1191,17 @@ func ResolveSessionFile(codexHome string, sessionID string, includeArchived bool
 		}
 		if found {
 			return path, nil
+		}
+	}
+	files, err := ListHistoryFiles(codexHome)
+	if err != nil {
+		return "", err
+	}
+	for _, file := range files {
+		if file.ThreadID == sessionID && (includeArchived || !file.Archived) {
+			return "", fmt.Errorf(
+				"rollout session %s is stored compressed or in history segments (%s); write it out with store materialize",
+				sessionID, file.Path)
 		}
 	}
 	return "", fmt.Errorf("rollout session not found: %s", sessionID)

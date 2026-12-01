@@ -373,8 +373,8 @@ func validateGeneratedSplitMeta(
 		return fmt.Errorf("generated history_mode must be %s", wantHistoryMode)
 	}
 	var source string
-	if err := json.Unmarshal(meta.Source, &source); err != nil || source != "mcp" {
-		return fmt.Errorf("generated source must be mcp")
+	if err := json.Unmarshal(meta.Source, &source); err != nil || source == "" {
+		return fmt.Errorf("generated source must keep the source session's origin")
 	}
 	var contextWindow struct {
 		WindowID string `json:"window_id"`
@@ -397,7 +397,6 @@ func validateGeneratedSplitMeta(
 		"agent_role",
 		"agent_type",
 		"agent_path",
-		"thread_source",
 	} {
 		if _, present := payload[field]; present {
 			return fmt.Errorf("generated session_meta retains %s", field)

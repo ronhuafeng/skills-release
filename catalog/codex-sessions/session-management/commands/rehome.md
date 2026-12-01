@@ -7,7 +7,8 @@ Preserve the thread id, bind and prove the destination, then archive the source
 through the Codex App that owns it.
 
 Rehome moves session state only. It does not move Git state or create a Codex
-worktree. Use native handoff when Git or worktree ownership must move too.
+worktree. To move a thread between directories on the same machine, use
+[`rebind`](rebind.md). Use native handoff when Git or worktree ownership must move too.
 
 ## Input
 
@@ -22,7 +23,10 @@ destination `cwd`. The CWD may be any existing directory on that host.
    exact id and status `idle` or `notLoaded`.
 3. The destination CWD and destination `~/.codex` must already exist.
 4. The destination must not already contain the thread id in active or archived
-   rollouts.
+   rollouts, in any stored form: plain, compressed, or a later segment.
+5. The source history must be one stored file with no history base. A
+   compressed file qualifies; Codex compresses idle rollouts on its own. A
+   thread stored in segments or on a history base is refused.
 
 ## Execution
 
@@ -35,9 +39,11 @@ Perform these boundaries in order. Never repeat either mutation.
      session-management rehome establish
    ```
 
-   The executable hashes the active source, minimally rebinds Default Resume
-   CWD and Indexed Thread CWD, performs a no-clobber same-id install, resumes the
-   destination through its app-server, and rechecks the active source snapshot.
+   The executable hashes the uncompressed active source, minimally rebinds
+   Default Resume CWD and Indexed Thread CWD, installs a plain no-clobber same-id
+   rollout, resumes the destination through its app-server, and rechecks the
+   active source snapshot. Codex compressing the source meanwhile is not a
+   change.
 
 2. Use the Codex App `read_thread` operation with the destination `hostId`.
    Require the exact id, requested CWD, and persisted task history. This is the
@@ -54,8 +60,8 @@ Perform these boundaries in order. Never repeat either mutation.
      session-management rehome verify-archive
    ```
 
-   Success requires the active source path to be absent and the exact archived
-   identity and SHA-256 to match. This step is read only and may be repeated
+   Success requires the active source to be absent in either stored form and
+   the archived identity and uncompressed SHA-256 to match. This step is read only and may be repeated
    after correcting an input or transient read failure. It never repeats the
    archive mutation.
 

@@ -11,12 +11,10 @@ import (
 	"time"
 )
 
-// swapAsideNames are the entries of a Codex home that describe the sessions
-// being replaced. They move aside together; Codex rebuilds its databases from
-// the new session tree.
-// swapCarriedAsideNames are moved aside when prepared databases replace them;
-// the name index stays, because the carried database keeps every name.
-var swapCarriedAsideNames = []string{
+// swapAsideNames are the entries of a Codex home that the swap replaces: the
+// session trees and every database the carry prepares, with their WAL files.
+// The name index stays, because the carried database keeps every name.
+var swapAsideNames = []string{
 	"sessions", "archived_sessions",
 	"state_5.sqlite", "state_5.sqlite-shm", "state_5.sqlite-wal",
 	"thread_history_1.sqlite", "thread_history_1.sqlite-shm", "thread_history_1.sqlite-wal",
@@ -24,12 +22,6 @@ var swapCarriedAsideNames = []string{
 	"goals_1.sqlite", "goals_1.sqlite-shm", "goals_1.sqlite-wal",
 	"queue_1.sqlite", "queue_1.sqlite-shm", "queue_1.sqlite-wal",
 	"sqlite/codex.db", "sqlite/codex.db-shm", "sqlite/codex.db-wal",
-}
-
-var swapAsideNames = []string{
-	"sessions", "archived_sessions", "session_index.jsonl",
-	"state_5.sqlite", "state_5.sqlite-shm", "state_5.sqlite-wal",
-	"thread_history_1.sqlite", "thread_history_1.sqlite-shm", "thread_history_1.sqlite-wal",
 }
 
 // SwapMove is one rename the swap performs, in order.
@@ -77,14 +69,12 @@ var codexRunning = func() (bool, error) {
 // directory inside the home and are never deleted. The receipt must not exist;
 // a swap is performed at most once and never repeated after an error.
 //
-// With a state dir prepared by CarryState, the live state databases move aside
-// and the prepared ones move in, so Codex keeps every row the carry kept.
-// Without it, the databases and name index move aside and Codex rebuilds them,
-// which loses names, sections, projects, and links.
+// The live databases move aside and the ones CarryState prepared in stateDir
+// move in, so Codex keeps every row the carry kept.
 func SwapStore(codexHome string, stagedHome string, receiptPath string, stateDir string) (SwapReceipt, error) {
 	receipt := SwapReceipt{Status: "refused", CodexHome: codexHome, StagedHome: stagedHome, StateDir: stateDir}
 	if !absoluteCleanPath(codexHome) || !absoluteCleanPath(stagedHome) || !absoluteCleanPath(receiptPath) ||
-		(stateDir != "" && !absoluteCleanPath(stateDir)) {
+		!absoluteCleanPath(stateDir) {
 		return receipt, fmt.Errorf("codex home, staged home, state dir, and receipt must be absolute clean paths")
 	}
 	if pathInside(codexHome, receiptPath) || pathInside(stagedHome, receiptPath) {
@@ -110,16 +100,12 @@ func SwapStore(codexHome string, stagedHome string, receiptPath string, stateDir
 	}
 
 	receipt.AsideDir = filepath.Join(codexHome, "session-swap-"+time.Now().UTC().Format("20060102T150405Z"))
-	asideNames := swapAsideNames
-	if stateDir != "" {
-		asideNames = swapCarriedAsideNames
-		for _, name := range carryDatabases {
-			if fileExists(filepath.Join(stateDir, name)) != fileExists(filepath.Join(codexHome, name)) {
-				return receipt, fmt.Errorf("state dir and codex home disagree on %s", name)
-			}
+	for _, name := range carryDatabases {
+		if fileExists(filepath.Join(stateDir, name)) != fileExists(filepath.Join(codexHome, name)) {
+			return receipt, fmt.Errorf("state dir and codex home disagree on %s", name)
 		}
 	}
-	for _, name := range asideNames {
+	for _, name := range swapAsideNames {
 		from := filepath.Join(codexHome, name)
 		if _, err := os.Lstat(from); err == nil {
 			receipt.Moves = append(receipt.Moves, SwapMove{From: from, To: filepath.Join(receipt.AsideDir, name)})
@@ -129,12 +115,10 @@ func SwapStore(codexHome string, stagedHome string, receiptPath string, stateDir
 	}
 	incoming := map[string]string{"sessions": stagedHome, "archived_sessions": stagedHome}
 	order := []string{"sessions", "archived_sessions"}
-	if stateDir != "" {
-		for _, name := range carryDatabases {
-			if fileExists(filepath.Join(stateDir, name)) {
-				incoming[name] = stateDir
-				order = append(order, name)
-			}
+	for _, name := range carryDatabases {
+		if fileExists(filepath.Join(stateDir, name)) {
+			incoming[name] = stateDir
+			order = append(order, name)
 		}
 	}
 	for _, name := range order {

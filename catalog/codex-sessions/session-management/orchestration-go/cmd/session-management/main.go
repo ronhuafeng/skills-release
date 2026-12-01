@@ -396,7 +396,7 @@ func encode(writer io.Writer, value any) error {
 }
 
 func runStore(args []string, stdout, stderr io.Writer) int {
-	const usage = "usage: session-management store <inventory | digest [--include-archived] | materialize <thread-id> --output-codex-home <path> | stage --output-codex-home <path> [--split-manifest <path>]... | check-stage --output-codex-home <path> | names export --scratch-home <path> [--split-manifest <path>]... | names apply --names <file> | carry --staged-home <path> --rebuilt-home <path> --output-dir <path> | swap --staged-home <path> --receipt <path> [--state-dir <path>]>"
+	const usage = "usage: session-management store <inventory | digest [--include-archived] | materialize <thread-id> --output-codex-home <path> | stage --output-codex-home <path> [--split-manifest <path>]... | check-stage --output-codex-home <path> | names export --scratch-home <path> | names apply --names <file> | carry --staged-home <path> --rebuilt-home <path> --output-dir <path> | swap --staged-home <path> --receipt <path> --state-dir <path>>"
 	codexHome := os.Getenv("CODEX_HOME")
 	if !filepath.IsAbs(codexHome) || codexHome != filepath.Clean(codexHome) {
 		fmt.Fprintln(stderr, "CODEX_HOME must be an absolute clean path")
@@ -431,23 +431,11 @@ func runStore(args []string, stdout, stderr io.Writer) int {
 			}
 			return exitBlocked
 		}
-	case len(args) >= 4 && len(args)%2 == 0 && args[0] == "names" && args[1] == "export" && args[2] == "--scratch-home":
-		manifests := []string{}
-		for position := 4; position < len(args); position += 2 {
-			if args[position] != "--split-manifest" {
-				fmt.Fprintln(stderr, usage)
-				return exitInvalid
-			}
-			manifests = append(manifests, args[position+1])
-		}
-		result, err = sessionmanagement.ExportNames(context.Background(), codexHome, args[3], manifests)
-	case (len(args) == 5 || (len(args) == 7 && args[5] == "--state-dir")) && args[0] == "swap" && args[1] == "--staged-home" && args[3] == "--receipt":
-		stateDir := ""
-		if len(args) == 7 {
-			stateDir = args[6]
-		}
+	case len(args) == 4 && args[0] == "names" && args[1] == "export" && args[2] == "--scratch-home":
+		result, err = sessionmanagement.ExportNames(context.Background(), codexHome, args[3])
+	case len(args) == 7 && args[0] == "swap" && args[1] == "--staged-home" && args[3] == "--receipt" && args[5] == "--state-dir":
 		var receipt sessionmanagement.SwapReceipt
-		receipt, err = sessionmanagement.SwapStore(codexHome, args[2], args[4], stateDir)
+		receipt, err = sessionmanagement.SwapStore(codexHome, args[2], args[4], args[6])
 		result = receipt
 		if err != nil {
 			if encodeErr := encode(stdout, receipt); encodeErr != nil {

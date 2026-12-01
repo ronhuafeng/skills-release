@@ -199,6 +199,11 @@ func TestResolveThreadHistoryReadsCompressedSingleFile(t *testing.T) {
 	if _, err := ResolveThreadHistory(home, storeThreadA, false); err == nil {
 		t.Fatal("a segmented thread must not resolve to one file")
 	}
+	plain := "rollout-2026-01-02T03-04-05-" + storeThreadA + ".jsonl"
+	if filenameSessionID(plain) != storeThreadA || filenameSessionID(plain+".zst") != "" ||
+		filenameSessionID("rollout-2026-01-02T03-04-05-"+storeThreadA+"_"+storeSegmentS+".jsonl") != "" {
+		t.Fatal("byte-bound commands must accept only a plain first history file")
+	}
 	if !SameHistoryFile("/a/rollout.jsonl", "/a/rollout.jsonl.zst") || SameHistoryFile("/a/x.jsonl", "/a/y.jsonl") {
 		t.Fatal("SameHistoryFile")
 	}

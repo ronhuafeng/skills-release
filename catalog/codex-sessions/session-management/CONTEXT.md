@@ -22,11 +22,6 @@ The single Codex-specific package that reads Raw Rollout Lines and exposes
 narrow persisted facts without replacing the raw evidence authority.
 _Avoid_: command-local decoder, complete in-memory rollout
 
-**Visible Message Projection**:
-A human-facing view of persisted user and assistant messages. It is a derived
-view and never replaces the Raw Rollout Lines.
-_Avoid_: complete rollout, response transcript
-
 **History File**:
 One stored file of a thread's persisted history. A thread has one per history
 segment, and a stored file may be compressed.

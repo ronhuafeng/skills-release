@@ -115,47 +115,38 @@ the user.
 
 ## View a staged tree
 
-Let Codex rebuild its database from the staged tree instead of writing one:
-start an app-server with `CODEX_HOME` set to the staged home, list threads
-once, and require the thread count the check reported.
-
-Backfill restores thread rows, archived state, spawn edges, and a title taken
-from the first user message. It does not restore user-set names, sidebar
-sections, or worktree and pull-request links. A swap keeps them through
-[Carry](#carry); the next section serves a home rebuilt without it.
+Clone the staged `sessions/` and `archived_sessions/` into a new directory,
+start an app-server with `CODEX_HOME` set to it, list threads once, and
+require the thread count the check reported. What this rebuilt database does
+and does not hold is in [store.md](../references/store.md#derived-state);
+the same clone serves as the rebuilt home for [Carry](#carry).
 
 A thread's turns are not listed until it has been loaded once; an empty turn
 list from a thread that was never resumed proves nothing. Resume changes the
-rollout, so prove loading on a throwaway copy of the staged tree.
+rollout, so prove loading on another throwaway copy.
 
 ## Names
 
 ```text
-CODEX_HOME="<absolute-source-home>" \
+CODEX_HOME="<absolute-codex-home>" \
   session-management store names export \
-  --scratch-home <absolute-nonexistent-path> \
-  [--split-manifest <absolute-manifest-path>]... > <names-file>
+  --scratch-home <absolute-nonexistent-path> > <names-file>
 
-CODEX_HOME="<staged-home>" \
+CODEX_HOME="<absolute-codex-home>" \
   session-management store names apply --names <names-file>
 ```
 
-`export` never starts Codex on the source home. It copies the source state
-database into the scratch home and lists threads there from the database
-alone. Pass the same split manifests as `stage`: a split source's name is
-dropped and each part receives its manifest title. Threads that Codex does not
-list keep no name.
+`export` never starts Codex on the home. It copies the state database into
+the scratch home and lists threads there from the database alone. A few
+threads the list omits are missing from the export.
 
-`apply` runs after Codex has rebuilt the staged home's database. It sets each
-name once through the staged home's app-server. An archived thread cannot be
+`apply` sets each name once through an app-server on the home; the running
+desktop app shows the new names at once. [`mark`](mark.md) uses both. An archived thread cannot be
 named, so it is unarchived, named, and archived again; its file time is then
 restored, and its place in the recency order is unchanged. Each name is read
 back by thread id; the command exits `3` and lists every thread whose name did
-not read back. Names for threads
-absent from the staged home are listed under `absent` and skipped.
-
-Apply changes only the staged home's database and index. Run it after the
-check, never before.
+not read back. Names for threads absent from the home are listed under
+`absent` and skipped.
 
 ## Confirm the result
 
@@ -223,10 +214,9 @@ CODEX_HOME="<absolute-codex-home>" \
 ```
 
 Quit Codex first, including the ChatGPT app when it hosts Codex. The command
-refuses while a Codex app, the ChatGPT app, or an app-server runs.
-Without `--state-dir` the databases move aside and Codex rebuilds them,
-losing what the carry keeps; use it only for a home with no state worth
-keeping.
+refuses while a Codex app, the ChatGPT app, or an app-server runs. It
+requires the carried databases: letting Codex rebuild them instead loses
+names, sections, projects, links, and archive flags.
 
 Immediately before its first move it runs the full stage check against the
 live home and refuses on any problem. A thread written to since staging, or
@@ -238,7 +228,8 @@ It lists every planned rename and whether it was done. The swap moves the
 home's `sessions/`, `archived_sessions/`, and every carried database into a
 new `session-swap-<time>/` directory inside the home, keeping relative paths,
 then moves the staged trees and the carried databases in. The swap refuses
-when the home and the carried directory disagree on which databases exist. Nothing is deleted. On an
+when the home and the carried directory disagree on which databases exist.
+Nothing is deleted. On an
 error the receipt says `partial` and names the failing rename; do not run the
 swap again or move anything by hand. A receipt that exists is the only record
 of what happened, and its presence refuses another swap.

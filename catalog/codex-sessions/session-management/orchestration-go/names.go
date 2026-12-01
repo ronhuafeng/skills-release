@@ -14,8 +14,7 @@ import (
 	rollout "github.com/ronhuafeng/skills/harnesses/codex/rollout-go"
 )
 
-// NamesExport is the user-set thread names of one home, plus the manifest
-// titles of generated split parts.
+// NamesExport is the user-set thread names of one home.
 type NamesExport struct {
 	ThreadsListed int               `json:"threads_listed"`
 	Names         map[string]string `json:"names"`
@@ -71,9 +70,8 @@ func listThreadNames(ctx context.Context, client *codexsdk.Client, stateOnly boo
 
 // ExportNames reads user-set thread names without starting Codex on the
 // source home: it copies the source state database into a new scratch home
-// and lists threads there from the database alone. Split sources are replaced
-// by their parts' manifest titles.
-func ExportNames(ctx context.Context, codexHome string, scratchHome string, splitManifests []string) (NamesExport, error) {
+// and lists threads there from the database alone.
+func ExportNames(ctx context.Context, codexHome string, scratchHome string) (NamesExport, error) {
 	if !absoluteCleanPath(codexHome) || !absoluteCleanPath(scratchHome) || pathInside(codexHome, scratchHome) {
 		return NamesExport{}, fmt.Errorf("scratch home must be an absolute clean path outside the source home")
 	}
@@ -102,16 +100,6 @@ func ExportNames(ctx context.Context, codexHome string, scratchHome string, spli
 	}
 	if err != nil {
 		return NamesExport{}, err
-	}
-	for _, path := range splitManifests {
-		manifest, err := validatePublishedSplitManifest(path)
-		if err != nil {
-			return NamesExport{}, fmt.Errorf("%s: %w", path, err)
-		}
-		delete(names, manifest.SourceSessionID)
-		for _, part := range manifest.Parts {
-			names[part.SessionID] = part.Title
-		}
 	}
 	return NamesExport{ThreadsListed: listed, Names: names}, nil
 }

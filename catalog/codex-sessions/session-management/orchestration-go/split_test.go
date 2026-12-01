@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -552,4 +554,86 @@ func writeSplitSource(t *testing.T, codexHome string, repo string, sourceID stri
 		t.Fatal(err)
 	}
 	return path
+}
+
+var leadingOrdinal = regexp.MustCompile(`"ordinal":[0-9]+,`)
+
+func TestExecuteSplitAcceptsSelfContainedFork(t *testing.T) {
+	home := t.TempDir()
+	sourceID := "019f5eb8-06b5-7813-84a2-f5ec6b85a473"
+	path := writeSplitSource(t, home, t.TempDir(), sourceID)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = []byte(strings.Replace(string(raw), `"history_mode":"paginated"`,
+		`"history_mode":"paginated","forked_from_id":"019f68b8-f505-78b2-9be4-2722630ce29d","forked_from_ordinal_exclusive":4`, 1))
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, receipt, err := inspectAll(t, PartitionInspectRequest{CodexHome: home, SessionID: sourceID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanPartition(context.Background(), PartitionPlanRequest{Receipt: receipt, Parts: standardSplitIntent()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(t.TempDir(), "bundle")
+	if _, err := ExecuteSplit(context.Background(), SplitExecuteRequest{Plan: plan, OutputCodexHome: bundle}); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := InspectStore(bundle)
+	if err != nil || len(staged.Threads) != 2 {
+		t.Fatalf("staged = %#v, error = %v", staged, err)
+	}
+	for _, thread := range staged.Threads {
+		if thread.ForkedFromID != "" {
+			t.Fatalf("generated part kept fork lineage: %#v", thread)
+		}
+	}
+}
+
+func TestPartitionAcceptsCallOutputAfterNextTurnStarts(t *testing.T) {
+	home := t.TempDir()
+	sourceID := "019f5eb8-06b5-7813-84a2-f5ec6b85a473"
+	path := writeSplitSource(t, home, t.TempDir(), sourceID)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	// Leave call-1 open across turn-2's start and deliver its output inside
+	// turn-2, as Codex does when a turn is steered while a call runs.
+	output := lines[4]
+	lines = append(lines[:4], lines[5:]...)
+	moved := []string{}
+	for index, line := range lines {
+		moved = append(moved, line)
+		if strings.Contains(line, `"message":"second"`) {
+			moved = append(moved, output)
+			moved = append(moved, lines[index+1:]...)
+			break
+		}
+	}
+	for index := range moved {
+		moved[index] = leadingOrdinal.ReplaceAllString(moved[index], fmt.Sprintf(`"ordinal":%d,`, index))
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(moved, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	windows, receipt, err := inspectAll(t, PartitionInspectRequest{CodexHome: home, SessionID: sourceID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if receipt.TailOpen {
+		t.Fatal("a delivered detached call must not leave the tail open")
+	}
+	candidates := 0
+	for _, window := range windows {
+		candidates += len(window.CutCandidates)
+	}
+	if candidates != 1 {
+		t.Fatalf("a turn that started across an open call must not be a cut candidate; got %d candidates", candidates)
+	}
 }

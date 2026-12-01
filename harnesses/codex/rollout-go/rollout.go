@@ -11,15 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	jsonl "github.com/ronhuafeng/skills/harnesses/codex/jsonl-go"
 )
-
-var rolloutFilenamePattern = regexp.MustCompile(`^rollout-([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2})-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$`)
 
 // Record is one full-fidelity Raw Rollout Line plus optional decoded evidence.
 type Record struct {
@@ -100,22 +97,6 @@ type CurrentExecutionSettings struct {
 	ModelProviderSourceLine int
 }
 
-// VisibleMessage is one persisted human-facing event message.
-type VisibleMessage struct {
-	SourceLine        int             `json:"source_line"`
-	Timestamp         string          `json:"timestamp"`
-	Type              string          `json:"type"`
-	ClientID          *string         `json:"client_id,omitempty"`
-	Message           string          `json:"message"`
-	Images            json.RawMessage `json:"images,omitempty"`
-	ImageDetails      json.RawMessage `json:"image_details,omitempty"`
-	LocalImages       json.RawMessage `json:"local_images,omitempty"`
-	LocalImageDetails json.RawMessage `json:"local_image_details,omitempty"`
-	TextElements      json.RawMessage `json:"text_elements,omitempty"`
-	Phase             *string         `json:"phase,omitempty"`
-	MemoryCitation    json.RawMessage `json:"memory_citation,omitempty"`
-}
-
 // ContentKind identifies one persisted record that carries task semantics.
 type ContentKind string
 
@@ -173,34 +154,6 @@ type GoalUpdate struct {
 	ThreadID   string     `json:"threadId"`
 	TurnID     *string    `json:"turnId,omitempty"`
 	Goal       ThreadGoal `json:"goal"`
-}
-
-// RecordVariant counts one observed top-level and direct payload type pair.
-type RecordVariant struct {
-	Type        string
-	PayloadType string
-	Count       int
-}
-
-// FieldKind counts one normalized raw JSON path and value kind.
-type FieldKind struct {
-	Path  string
-	Kind  string
-	Count int
-}
-
-// SourceError identifies structural evidence that coverage could not inspect.
-type SourceError struct {
-	Line int
-	Err  string
-}
-
-// Coverage is a structural view over every retained raw record.
-type Coverage struct {
-	Records    int
-	Variants   []RecordVariant
-	FieldKinds []FieldKind
-	Errors     []SourceError
 }
 
 // StructuralError identifies the first row that prevents complete selection.
@@ -549,16 +502,6 @@ func decodeOptionalString(object map[string]json.RawMessage, field string) (stri
 	return value, true, nil
 }
 
-// RebindResumeAndIndexedCWD reads one rollout snapshot and returns its rebound
-// transport projection.
-func RebindResumeAndIndexedCWD(path string, cwd string) ([]byte, error) {
-	content, err := ReadHistoryContent(path)
-	if err != nil {
-		return nil, err
-	}
-	return RebindResumeAndIndexedCWDBytes(path, content, cwd)
-}
-
 // RebindResumeAndIndexedCWDBytes returns a JSONL transport projection whose
 // Default Resume CWD and Indexed Thread CWD resolve to cwd. Intermediate
 // settings plus historical turn and world-state context remain raw.
@@ -742,69 +685,6 @@ func validateEnvelope(path string, record Record) error {
 		}
 	}
 	return nil
-}
-
-// VisibleMessages projects only authoritative event_msg user/agent messages.
-func VisibleMessages(path string) ([]VisibleMessage, error) {
-	messages := []VisibleMessage{}
-	err := Scan(path, func(record Record) error {
-		if err := validateEnvelope(path, record); err != nil {
-			return err
-		}
-		if record.Envelope == nil || record.Envelope.Type != "event_msg" {
-			return nil
-		}
-		kind, err := eventType(path, record)
-		if err != nil {
-			return err
-		}
-		if kind != "user_message" && kind != "agent_message" {
-			return nil
-		}
-		var payload struct {
-			ClientID          *string         `json:"client_id"`
-			Message           *string         `json:"message"`
-			Images            json.RawMessage `json:"images"`
-			ImageDetails      json.RawMessage `json:"image_details"`
-			LocalImages       json.RawMessage `json:"local_images"`
-			LocalImageDetails json.RawMessage `json:"local_image_details"`
-			TextElements      json.RawMessage `json:"text_elements"`
-			Phase             *string         `json:"phase"`
-			MemoryCitation    json.RawMessage `json:"memory_citation"`
-		}
-		if err := json.Unmarshal(record.Envelope.Payload, &payload); err != nil {
-			return fmt.Errorf("%s:%d: decode event_msg.%s: %w", path, record.Line, kind, err)
-		}
-		if payload.Message == nil {
-			return fmt.Errorf("%s:%d: decode event_msg.%s: message must be a string", path, record.Line, kind)
-		}
-		if record.Envelope.Timestamp == "" {
-			return fmt.Errorf("%s:%d: decode event_msg.%s: timestamp is required", path, record.Line, kind)
-		}
-		message := VisibleMessage{
-			SourceLine: record.Line,
-			Timestamp:  record.Envelope.Timestamp,
-			Type:       kind,
-			Message:    *payload.Message,
-		}
-		if kind == "user_message" {
-			message.ClientID = payload.ClientID
-			message.Images = payload.Images
-			message.ImageDetails = payload.ImageDetails
-			message.LocalImages = payload.LocalImages
-			message.LocalImageDetails = payload.LocalImageDetails
-			message.TextElements = payload.TextElements
-		} else {
-			message.Phase = payload.Phase
-			message.MemoryCitation = payload.MemoryCitation
-		}
-		messages = append(messages, message)
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return messages, nil
 }
 
 // Content returns this record's task-semantic projection, or nil when the
@@ -1078,99 +958,6 @@ func decodeThreadGoal(raw json.RawMessage) (ThreadGoal, error) {
 	}, nil
 }
 
-// Coverage inventories variants and normalized JSON field/value shapes.
-func InspectCoverage(path string) (Coverage, error) {
-	coverage := Coverage{}
-	variantCounts := map[[2]string]int{}
-	fieldCounts := map[[2]string]int{}
-	err := Scan(path, func(record Record) error {
-		coverage.Records++
-		if record.Err != nil {
-			coverage.Errors = append(coverage.Errors, SourceError{Line: record.Line, Err: record.Err.Error()})
-		}
-		value, err := decodeJSON(bytes.NewReader(record.Raw))
-		if err != nil {
-			if record.Err == nil {
-				coverage.Errors = append(coverage.Errors, SourceError{Line: record.Line, Err: err.Error()})
-			}
-			return nil
-		}
-		object, ok := value.(map[string]any)
-		if !ok {
-			if record.Err == nil {
-				coverage.Errors = append(coverage.Errors, SourceError{Line: record.Line, Err: "JSON value is not an object"})
-			}
-			return nil
-		}
-		recordType, _ := object["type"].(string)
-		payloadType := ""
-		if payload, ok := object["payload"].(map[string]any); ok {
-			payloadType, _ = payload["type"].(string)
-		}
-		variantCounts[[2]string{recordType, payloadType}]++
-		for key, child := range object {
-			collectFieldKinds(child, key, fieldCounts)
-		}
-		return nil
-	})
-	if err != nil {
-		return Coverage{}, err
-	}
-	for key, count := range variantCounts {
-		coverage.Variants = append(coverage.Variants, RecordVariant{Type: key[0], PayloadType: key[1], Count: count})
-	}
-	sort.Slice(coverage.Variants, func(i, j int) bool {
-		if coverage.Variants[i].Type == coverage.Variants[j].Type {
-			return coverage.Variants[i].PayloadType < coverage.Variants[j].PayloadType
-		}
-		return coverage.Variants[i].Type < coverage.Variants[j].Type
-	})
-	for key, count := range fieldCounts {
-		coverage.FieldKinds = append(coverage.FieldKinds, FieldKind{Path: key[0], Kind: key[1], Count: count})
-	}
-	sort.Slice(coverage.FieldKinds, func(i, j int) bool {
-		if coverage.FieldKinds[i].Path == coverage.FieldKinds[j].Path {
-			return coverage.FieldKinds[i].Kind < coverage.FieldKinds[j].Kind
-		}
-		return coverage.FieldKinds[i].Path < coverage.FieldKinds[j].Path
-	})
-	return coverage, nil
-}
-
-func collectFieldKinds(value any, path string, counts map[[2]string]int) {
-	kind := jsonKind(value)
-	counts[[2]string{path, kind}]++
-	switch typed := value.(type) {
-	case map[string]any:
-		for key, child := range typed {
-			collectFieldKinds(child, path+"."+key, counts)
-		}
-	case []any:
-		for _, child := range typed {
-			collectFieldKinds(child, path+".[]", counts)
-		}
-	}
-}
-
-func jsonKind(value any) string {
-	switch value.(type) {
-	case nil:
-		return "null"
-	case bool:
-		return "boolean"
-	case json.Number:
-		return "number"
-	case string:
-		return "string"
-	case []any:
-		return "array"
-	case map[string]any:
-		return "object"
-	default:
-		return "unknown"
-	}
-}
-
 // ResolveSessionFile resolves an id from active sessions and then, when
 // requested, archived sessions. Active always wins.
 func ResolveSessionFile(codexHome string, sessionID string, includeArchived bool) (string, error) {
@@ -1222,7 +1009,7 @@ func findSessionFile(root string, sessionID string) (string, bool, error) {
 		if entry.IsDir() {
 			return nil
 		}
-		if filepath.Ext(path) == ".jsonl" && filenameSessionID(path) == sessionID {
+		if filenameSessionID(path) == sessionID {
 			matches = append(matches, path)
 		}
 		return nil
@@ -1292,24 +1079,31 @@ func ThreadID(path string) (string, error) {
 }
 
 func filenameSessionID(path string) string {
-	match := rolloutFilenamePattern.FindStringSubmatch(filepath.Base(path))
-	if len(match) != 3 {
+	file, ok := plainHistoryFilename(path)
+	if !ok {
 		return ""
 	}
-	if _, err := time.Parse("2006-01-02T15-04-05", match[1]); err != nil {
-		return ""
+	return file.ThreadID
+}
+
+// plainHistoryFilename parses a native rollout filename that names a plain,
+// uncompressed first history file: the only form the byte-bound commands read.
+func plainHistoryFilename(path string) (HistoryFile, bool) {
+	file, ok := ParseHistoryFilename(path)
+	if !ok || file.Compressed || file.SegmentID != "" {
+		return HistoryFile{}, false
 	}
-	return match[2]
+	return file, true
 }
 
 // SessionFileTimestamp returns the timestamp encoded by a native rollout
 // filename without consulting session metadata.
 func SessionFileTimestamp(path string) (string, error) {
-	match := rolloutFilenamePattern.FindStringSubmatch(filepath.Base(path))
-	if len(match) != 3 {
+	file, ok := plainHistoryFilename(path)
+	if !ok {
 		return "", fmt.Errorf("rollout path has no native timestamp: %s", path)
 	}
-	parsed, err := time.Parse("2006-01-02T15-04-05", match[1])
+	parsed, err := time.Parse("2006-01-02T15-04-05", file.Timestamp)
 	if err != nil {
 		return "", fmt.Errorf("rollout path timestamp is invalid: %s", path)
 	}

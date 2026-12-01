@@ -58,7 +58,11 @@ func TestStreamingProjectionsAndCWDRebind(t *testing.T) {
 	if err := ValidateThreadIdentity(path, id); err != nil {
 		t.Fatal(err)
 	}
-	rebound, err := RebindResumeAndIndexedCWD(path, "/new")
+	content, err := ReadHistoryContent(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rebound, err := RebindResumeAndIndexedCWDBytes(path, content, "/new")
 	if err != nil {
 		t.Fatal(err)
 	}

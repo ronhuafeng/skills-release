@@ -22,13 +22,11 @@ validation state:
 
 - `SessionMeta` decodes the initial upstream `session_meta` payload;
 - `ExecutionSettings` projects the latest model and provider authorities;
-- `VisibleMessages` and `GoalUpdates` select persisted facts;
-- `InspectCoverage` counts variants and field shapes;
+- `GoalUpdates` selects persisted Goal facts;
 - `ThreadID` and `ValidateThreadIdentity` verify persisted identity;
-- `RebindResumeAndIndexedCWD` reads one file snapshot and produces the complete
-  transport body required by rehome;
-- `RebindResumeAndIndexedCWDBytes` applies the same projection to caller-bound
-  bytes when a manifest or another authority must prove the exact input.
+- `RebindResumeAndIndexedCWDBytes` produces, from caller-bound bytes, the
+  complete transport body required by rehome and split install, so the
+  caller can prove the exact input it hashed.
 
 `Record.Content`, `Record.TurnRecord`, and `Record.ToolRecord` provide narrow
 incremental facts. `TurnRecord` preserves the upstream optional Turn id on

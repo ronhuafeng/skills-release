@@ -83,6 +83,8 @@ change that cannot be undone.
   approval, sandbox, and git columns are derived again; and for about a
   quarter of threads the first user message, title, and preview come back
   empty. The default thread list omits a thread whose preview is empty.
+  `session_index.jsonl` beside the files does not bring names back and
+  disagrees with the database for some threads.
 - **Observed.** The default `thread/list` omits threads whose `source` is
   `mcp`; generated sessions once carried that origin and were not listed.
 - **Observed.** After a swap with a carried database, listing threads makes
@@ -105,9 +107,6 @@ change that cannot be undone.
   source.
 - **Observed.** The desktop app keeps its own project assignment per thread
   id under `thread-project-assignments` in `.codex-global-state.sqlite`.
-- **Observed.** The rebuild does not restore user-set names, sections, or
-  worktree and pull-request links. `session_index.jsonl` beside the files does
-  not bring names back and disagrees with the database for some threads.
 - **Observed.** `thread/name/set` names an active thread, including a
   compressed or spawned one, and leaves its history file unchanged. It fails
   on an archived thread. Unarchive, name, archive keeps the name; it sets the

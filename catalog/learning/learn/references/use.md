@@ -19,6 +19,8 @@ python3 .agents/skills/learn/scripts/learn.py corpus --output /private/reviews/r
 
 Omit the source selector to include all available adapters. Repeat `--source-harness NAME` to request a subset. `inventory.json` fixes the denominator for this run. It lists each physical record, its native identity, and the filename of its result. `sessions/` contains one result per entry with local event locators and coverage. `summary.json` reports counts only after processing the inventory. If a file changed or disappeared, its result gives the reason. New sessions belong to a new run. Keep this directory private as it contains visible dialogue. The count of readable sessions measures input coverage. A project learning report also needs task-level observations, contrary evidence and a disposition for each inventoried session.
 
+Keep a private index from each task to its decision groups or its reason for exclusion. A task can support several decisions. Attach original event locators to the evidence, and link copies to their origin. Merge groups across sources when the trigger and action agree. Compare each group, including active lessons, with the current instruction that owns the decision. Record the remaining difference, the counterexample or evidence gap, and the disposition. Before reporting full review, reconcile the index with the inventory and list any unfinished groups. On a repeat run, reuse observations only after checking their source identity and content; review decisions against current guidance again.
+
 ## Find and review individual records
 
 ```sh

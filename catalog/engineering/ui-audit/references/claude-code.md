@@ -6,7 +6,7 @@ Claude Code 通过 engineering 插件发现本技能。主会话确定范围，�
 
 1. 运行 `prepare`，长期留存时用 `-out` 指向项目里已被 Git 忽略的新目录。
 2. 读取 `<run>/plan.json`。
-3. 调用 Workflow：`scriptPath` 为 `<skill_dir>/scripts/claude-workflow.js`，`args` 为 `{"audit": "<skill_dir>/scripts/ui-audit", "run": "<run>", "plan": <plan.json 的内容>}`。
+3. 读取 `<skill_dir>/scripts/claude-workflow.js`，把全文作为 Workflow 的 `script` 传入：Workflow 只按路径加载工作目录内的脚本，插件目录不在其中。续跑时使用 Workflow 返回的脚本路径。`args` 为 `{"audit": "<skill_dir>/scripts/ui-audit", "run": "<run>", "plan": <plan.json 的内容>}`。
 
 脚本不读文件也不运行命令。每一步派一位新代理：它自己运行 `packet` 取得任务，按 `prompt` 操作，把结果写到 `resultPath`，再运行 `check`，直到通过或记录失败原因。程序校验仍由 `check` 完成，代理只回报该步是否通过。
 

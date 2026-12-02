@@ -6,7 +6,7 @@
 "$audit" next "$run" -out round2.json [-decisions decisions.json]
 ```
 
-清单包含复核结论为“仍存在”或“无法验证”的原条目（保留原 ID、原修法，并在 `previous` 中记下这次的结论），以及评审、补查或复核中的新发现。新发现的建议修法为 `unknown` 时，`decision` 留空。补查发现按各组的 `owns` 归组。命令输出各类数量、未定修法的 ID 和未归组的 ID；`prepare fix` 会拒绝缺少修法或组别的清单。
+清单包含复核结论为“仍存在”或“无法验证”的原条目（保留原 ID、原修法，并在 `previous` 中记下这次的结论），以及评审、补查或复核中的新发现。新发现的建议修法为 `unknown` 时，`decision` 留空。补查发现按 profile 中各组的 `owns` 归组，包括本次运行未选的组。命令输出各类数量、未定修法的 ID 和未归组的 ID；`prepare fix` 会拒绝缺少修法或组别的清单。
 
 ## 决定修法
 

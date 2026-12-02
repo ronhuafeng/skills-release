@@ -85,7 +85,7 @@ def gate_failure(gates, reply):
 
 class Run:
     def __init__(self, state, directory=None):
-        if not isinstance(state, dict) or state.keys() - {"mode", "repo", "skill", "profile", "problems", "writeRoots"}:
+        if not isinstance(state, dict) or state.keys() - {"mode", "repo", "skill", "profile", "groups", "problems", "writeRoots"}:
             raise ValueError("invalid run metadata")
         self.mode = state.get("mode")
         if self.mode not in MODES:
@@ -95,12 +95,17 @@ class Run:
         self.repo = state["repo"]
         self.skill = state["skill"]
         self.profile = validate_profile(state.get("profile"))
+        # Steps cover the groups chosen at prepare; ownership of new findings still sees every group.
+        chosen = state.get("groups", [])
+        if not isinstance(chosen, list) or not all(isinstance(k, str) for k in chosen):
+            raise ValueError("groups must contain group keys")
+        self.groups = selected_groups(self.profile["groups"], ",".join(chosen))
         self.roots = state.get("writeRoots", [])
         if not isinstance(self.roots, list) or not all(isinstance(p, str) for p in self.roots):
             raise ValueError("writeRoots must contain paths")
         problems = parse_issues(state.get("problems"), self.profile, self.mode == "fix")
         self.problems = {issue_fields(row)["id"]: row for row in problems}
-        self.steps = build_plan(self.mode, self.profile["groups"], problems)
+        self.steps = build_plan(self.mode, self.groups, problems)
         self.dir = directory
 
     def plan(self):
@@ -172,7 +177,7 @@ class Run:
             raise ValueError(f"step {step_key(step)} already checked")
         reviews = self.prerequisites(step)
         role = step["role"]
-        cfg = {**self.profile, "groups": [g for g in self.profile["groups"]
+        cfg = {**self.profile, "groups": [g for g in self.groups
                                           if role == "coverage" or g["key"] == step.get("group")]}
         prompt = [
             f"Skill: {self.skill}",
@@ -407,9 +412,9 @@ def prepare(args, create):
     if options.problems:
         rows = parse_issues(read_json(joined_path(repo, options.problems)), profile, options.mode == "fix")
         problems = [row for row in rows if issue_fields(row)["group"] in keys]
-    profile["groups"] = groups
     skill = joined_path(Path.cwd(), options.skill).absolute()
-    state = {"mode": options.mode, "repo": str(repo), "skill": str(skill), "profile": profile, "problems": problems}
+    state = {"mode": options.mode, "repo": str(repo), "skill": str(skill), "profile": profile,
+             "groups": [g["key"] for g in groups], "problems": problems}
     if options.mode == "fix":
         state["writeRoots"] = writable_dirs(repo, profile.get("writePaths", []))
     run = Run(state)

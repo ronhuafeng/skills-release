@@ -97,7 +97,7 @@ class RunTests(unittest.TestCase):
         self.assertIn("skipped", report["steps"][1]["error"])
 
     def test_plan_only_and_missing_result(self):
-        self.command("review", "-profile", "profile.json", error="native agents")
+        self.command("review", "-profile", "profile.json", error="role agents")
         plan = json.loads(self.command("review", "-profile", "none/../profile.json", "-plan=true", "-out", "run"))
         self.assertEqual(plan[-1]["agentType"], "ui_audit_coverage")
         self.assertFalse((self.repo / "run").exists())
@@ -115,3 +115,45 @@ class RunTests(unittest.TestCase):
         self.save(checked, {**saved, "error": False})
         self.command("finish", run, error="incomplete")
         self.assertIn("invalid checked step error", json.loads((run / "report.json").read_text())["steps"][0]["error"])
+
+
+class RoundTests(unittest.TestCase):
+    setUp = RunTests.setUp
+    save = RunTests.save
+    command = RunTests.command
+    prepare = RunTests.prepare
+
+    def test_status_and_next_round_from_a_verification(self):
+        run = self.prepare("verify")
+        self.assertEqual(self.command("status", run), "verify.shell\tnot started")
+        packet = json.loads(self.command("packet", run, "verify.shell"))
+        (run / "evidence/verify.shell/trace").write_text("sum still wrong")
+        check = {"width": 375, "observation": "sum still wrong", "artifact": "trace"}
+        finding = {"id": "verify.shell-1", "severity": "misleads", "path": "/shell", "state": "open",
+                   "problem": "total hidden", "expected": "total visible", "steps": ["open"], "checks": [check],
+                   "source": "unknown", "fix": "unknown", "shared": False,
+                   "origin": "introduced", "originBasis": "earlier round's trace at 375"}
+        self.save(packet["resultPath"], {"items": [
+            {"id": "M", "status": "still-open", "detail": "sum still wrong", "checks": [check]},
+            {"id": "P", "status": "passed", "detail": "aligned", "checks": [check]}], "newFindings": [finding]})
+        self.assertEqual(self.command("status", run), "verify.shell\tresult saved, not checked")
+        self.command("check", run, "verify.shell")
+        self.assertEqual(self.command("status", run), "verify.shell\tchecked")
+
+        summary = json.loads(self.command("next", run, "-out", "round2.json"))
+        self.assertEqual((summary["problems"], summary["stillOpen"], summary["introduced"]), (2, 1, 1))
+        self.assertEqual(summary["undecided"], ["verify.shell-1"])
+        rows = json.loads((self.repo / "round2.json").read_text())
+        self.assertEqual(rows[0]["previous"]["status"], "still-open")
+        self.assertIn("0.100000000000000005", (self.repo / "round2.json").read_text())
+        self.command("next", run, "-out", "round2.json", error="File exists")
+
+        self.save("decisions.json", {"decide": {"verify.shell-1": {"decision": "show the total", "severity": "costs-effort"}},
+                                     "drop": ["M"], "add": [{"id": "H", "group": "sessions", "severity": "polish",
+                                                             "problem": "found by hand", "decision": "fix it"}]})
+        summary = json.loads(self.command("next", run, "-out", "round3.json", "-decisions", "decisions.json"))
+        self.assertEqual((summary["problems"], summary["undecided"]), (2, []))
+        self.save("bad.json", {"decide": {"nope": "x"}})
+        self.command("next", run, "-out", "round4.json", "-decisions", "bad.json", error="not in this list")
+        # The next list is accepted as a fix round's input.
+        self.command("prepare", "fix", "-profile", "profile.json", "-problems", "round3.json", "-out", "run3")

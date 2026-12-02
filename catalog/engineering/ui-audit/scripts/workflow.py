@@ -55,7 +55,7 @@ def _widths(value):
 
 def validate_profile(profile):
     fields = _fields(
-        profile, "browser widths groups sources rules readPaths writePaths gates network", "profile"
+        profile, "browser widths groups sources rules readPaths writePaths gates network capture", "profile"
     )
     browser = _text(fields.get("browser"), "browser")
     widths = _widths(fields.get("widths"))
@@ -65,7 +65,7 @@ def validate_profile(profile):
     out = {"browser": browser, "widths": widths, "groups": []}
     seen = set()
     for value in groups:
-        group = _fields(value, "key entries states operations sources", "group")
+        group = _fields(value, "key entries states operations sources owns", "group")
         key = _text(group.get("key"), "group.key")
         entries = _text_array(group.get("entries"), "entries", distinct=True)
         states = _text_array(group.get("states"), "states", distinct=True)
@@ -82,14 +82,23 @@ def validate_profile(profile):
             )
         seen.add(key)
         sources = _text_array(group.get("sources"), "sources")
+        owns = _text_array(group.get("owns"), "owns", distinct=True)
         group = {"key": key, "entries": entries, "states": states, "operations": operations}
         if sources:
             group["sources"] = sources
+        if owns:
+            # Path or source fragments that route a coverage finding to this group in the next problem list.
+            group["owns"] = owns
         out["groups"].append(group)
     for key in ("sources", "rules", "readPaths", "writePaths", "gates"):
         values = _text_array(fields.get(key), key, distinct=key in ("readPaths", "writePaths", "gates"))
         if values:
             out[key] = values
+    if fields.get("capture") is not None:
+        # Settings for the bundled capture script, used when the project names no browser tool.
+        out["capture"] = _fields(
+            fields["capture"], "base login submitAllow selectors", "capture"
+        )
     if fields.get("network") is not None:
         network = _fields(fields["network"], "enabled allow_local_binding domains", "network")
         result = {}

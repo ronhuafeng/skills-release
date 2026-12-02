@@ -10,7 +10,7 @@ import simplejson as json
 
 from results import SCHEMAS, validate_result
 from workflow import (
-    build_plan, check_coverage_handoff, coverage_handoff, issue_fields,
+    SEVERITIES, build_plan, check_coverage_handoff, coverage_handoff, issue_fields,
     parse_issues, selected_groups, step_key, summarize, validate_profile, writable_dirs,
 )
 
@@ -21,7 +21,9 @@ USAGE = """ui-audit prepare <review|fix|verify> -profile FILE [-problems FILE] [
 ui-audit <review|fix|verify> -profile FILE [-problems FILE] [-groups a,b] -plan
 ui-audit packet RUN STEP
 ui-audit check RUN STEP [FAILURE_REASON]
-ui-audit finish RUN"""
+ui-audit finish RUN
+ui-audit status RUN
+ui-audit next RUN -out NEW_FILE [-decisions FILE]"""
 
 
 def joined_path(base, name):
@@ -268,6 +270,116 @@ class Run:
             raise ValueError(f"audit incomplete: see {path}")
 
 
+def status(run):
+    """Each step's state, read from the run directory: nothing here changes it."""
+    stopped = ""
+    for step in run.steps:
+        key = step_key(step)
+        outcome, checked = run.observed(step)
+        if checked:
+            state = "failed: " + outcome["error"] if outcome.get("error") else "checked"
+            if step["role"] == "fix" and outcome.get("error") and not stopped:
+                stopped = key
+        elif step["role"] == "fix" and stopped:
+            state = "blocked: writes stopped after " + stopped
+        elif run.result_path(step).exists():
+            state = "result saved, not checked"
+        else:
+            state = "not started"
+        print(f"{key}\t{state}")
+
+
+def _owner(groups, finding):
+    text = " ".join(str(finding.get(k, "")) for k in ("path", "state", "source"))
+    for group in groups:
+        if any(part in text for part in group.get("owns", [])):
+            return group["key"]
+    return ""
+
+
+def _finding_row(finding, group):
+    fix = finding["fix"].strip()
+    row = {"id": finding["id"], "group": group, "severity": finding["severity"], "problem": finding["problem"],
+           "decision": "" if fix.lower() in ("", "unknown") else fix,
+           "widths": sorted({c["width"] for c in finding["checks"]}),
+           **{k: finding[k] for k in ("path", "state", "steps", "expected", "source")}}
+    for key in ("origin", "originBasis"):
+        if key in finding:
+            row[key] = finding[key]
+    return row
+
+
+def next_list(run, args):
+    """The problem list of the next round: what is still open, what was found new, and the decisions."""
+    parser = argparse.ArgumentParser(usage=USAGE, allow_abbrev=False)
+    parser.add_argument("-out", "--out", required=True)
+    parser.add_argument("-decisions", "--decisions", default=None)
+    options = parser.parse_args(args)
+    rows, notes = [], {"stillOpen": 0, "unverifiable": 0, "introduced": 0, "preexisting": 0, "unknownOrigin": 0}
+    for step in run.steps:
+        outcome, checked = run.observed(step)
+        role = step["role"]
+        if role == "fix":
+            continue
+        if outcome.get("error") or not checked:
+            if role == "verify":
+                # A step without a checked result proves nothing: its problems stay as they were.
+                for issue_id in step["ids"]:
+                    rows.append({**run.problems[issue_id], "previous": {"status": "unverifiable",
+                                 "detail": outcome.get("error", "not checked")}})
+                    notes["unverifiable"] += 1
+            else:
+                print(f"{step_key(step)} has no checked result: {outcome.get('error', 'not checked')}", file=sys.stderr)
+            continue
+        result = outcome["result"]
+        for item in result.get("items", []):
+            if item["status"] in ("still-open", "unverifiable"):
+                rows.append({**run.problems[item["id"]], "previous": {"status": item["status"], "detail": item["detail"]}})
+                notes["stillOpen" if item["status"] == "still-open" else "unverifiable"] += 1
+        for finding in result.get("findings", []) + result.get("newFindings", []):
+            group = step.get("group") or _owner(run.profile["groups"], finding)
+            rows.append(_finding_row(finding, group))
+            if "origin" in finding:
+                notes[{"introduced": "introduced", "preexisting": "preexisting"}.get(finding["origin"], "unknownOrigin")] += 1
+    if options.decisions:
+        rows = decide(rows, read_json(joined_path(Path.cwd(), options.decisions)))
+    keys = {g["key"] for g in run.profile["groups"]}
+    undecided = [r["id"] for r in rows if not str(r.get("decision", "")).strip()]
+    ungrouped = [r["id"] for r in rows if r.get("group") not in keys]
+    path = joined_path(Path.cwd(), options.out)
+    with path.open("x") as stream:
+        stream.write(pretty(rows) + "\n")
+    print(pretty({"problems": len(rows), "path": str(path), **notes,
+                  "bySeverity": {s: sum(r.get("severity") == s for r in rows) for s in SEVERITIES},
+                  "undecided": undecided, "ungrouped": ungrouped}))
+
+
+def decide(rows, decisions):
+    """Apply a person's decisions: a chosen fix per ID (optionally its severity or group), drops and additions."""
+    if not isinstance(decisions, dict) or decisions.keys() - {"decide", "drop", "add"}:
+        raise ValueError("decisions must be an object with decide, drop and add")
+    by_id = {row["id"]: row for row in rows}
+    unknown = [i for i in list(decisions.get("decide", {})) + list(decisions.get("drop", [])) if i not in by_id]
+    if unknown:
+        raise ValueError(f"decisions name IDs that are not in this list: {unknown}")
+    for issue_id, chosen in decisions.get("decide", {}).items():
+        if isinstance(chosen, str):
+            chosen = {"decision": chosen}
+        if not isinstance(chosen, dict) or chosen.keys() - {"decision", "severity", "group"}:
+            raise ValueError(f"decision for {issue_id!r} must be a text or an object with decision, severity, group")
+        by_id[issue_id].update(chosen)
+    dropped = set(decisions.get("drop", []))
+    added = decisions.get("add", [])
+    if not isinstance(added, list) or not all(isinstance(r, dict) and str(r.get("id", "")).strip()
+                                              and str(r.get("problem", "")).strip() for r in added):
+        raise ValueError("each added problem needs an id and a problem")
+    out = [row for row in rows if row["id"] not in dropped] + added
+    ids = [row["id"] for row in out]
+    if len(set(ids)) != len(ids):
+        raise ValueError("decisions add an ID that is already in the list")
+    return out
+
+
 def prepare(args, create):
     parser = argparse.ArgumentParser(usage=USAGE, allow_abbrev=False)
     parser.add_argument("mode", choices=MODES)
@@ -284,7 +396,7 @@ def prepare(args, create):
     parser.add_argument("-plan", "--plan", type=boolean, default=False)
     options = parser.parse_args(arg + "=true" if arg in ("-plan", "--plan") else arg for arg in args)
     if not create and not options.plan:
-        raise ValueError("use the ui-audit skill in Codex to run native agents; use prepare to create a run")
+        raise ValueError("use the ui-audit skill to dispatch the role agents; use prepare to create a run")
     if (options.mode == "review") == bool(options.problems):
         raise ValueError("expected a profile and a problem list only for fix/verify")
     repo = joined_path(Path.cwd(), options.repo).resolve(strict=True)
@@ -330,13 +442,21 @@ def main(args):
     if command in MODES or command == "prepare":
         prepare(args[1:] if command == "prepare" else args, command == "prepare")
         return
-    counts = {"finish": (2,), "packet": (3,), "check": (3, 4)}
-    if len(args) not in counts.get(command, ()):
+    counts = {"finish": (2,), "status": (2,), "packet": (3,), "check": (3, 4)}
+    if command != "next" and len(args) not in counts.get(command, ()):
+        raise ValueError(USAGE)
+    if len(args) < 2:
         raise ValueError(USAGE)
     directory = joined_path(Path.cwd(), args[1]).resolve(strict=True)
     run = Run(read_json(directory / "run.json"), directory)
     if command == "finish":
         run.finish()
+        return
+    if command == "status":
+        status(run)
+        return
+    if command == "next":
+        next_list(run, args[2:])
         return
     step = next((s for s in run.steps if step_key(s) == args[2]), None)
     if step is None:

@@ -140,6 +140,7 @@ class ResultTests(unittest.TestCase):
             "id": "new", "severity": "misleads", "path": "/", "state": "Account A",
             "problem": "Blank name", "expected": "Show name", "steps": ["Open account"],
             "checks": [dict(self.narrow, width=320)], "source": "account.js", "fix": "unknown", "shared": False,
+            "origin": "unknown", "originBasis": "",
         }
         result = {"items": [dict(self.item, status="still-open")], "newFindings": [finding]}
         self.check(result)
@@ -148,3 +149,8 @@ class ResultTests(unittest.TestCase):
         self.check(dict(result, newFindings=[dict(finding, severity="other")]), "invalid verify result")
         self.check(dict(result, newFindings=[dict(finding, steps=[])]), "lacks context")
         self.check(dict(result, newFindings=[dict(finding, checks=[dict(self.narrow, width=123)])]), "unexpected width")
+        # Introduced or preexisting rests on before-fix evidence; old polish is left out so rounds converge.
+        self.check(dict(result, newFindings=[dict(finding, origin="introduced")]), "before-fix evidence")
+        self.check(dict(result, newFindings=[dict(finding, origin="introduced", originBasis="before/320.png")]))
+        self.check(dict(result, newFindings=[dict(finding, origin="preexisting", originBasis="before/320.png",
+                                                  severity="polish")]), "leave preexisting polish out")

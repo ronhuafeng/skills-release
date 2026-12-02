@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+exec uv run --no-project --isolated --python '>=3.11' --with-requirements "$dir/requirements.txt" python -B "$dir/ui_audit.py" "$@"

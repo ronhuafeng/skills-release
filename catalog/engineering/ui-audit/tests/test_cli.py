@@ -1,0 +1,117 @@
+"""Exercise the same command and result files used by the coordinator."""
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+AUDIT = Path(__file__).resolve().parents[1] / "scripts/ui-audit"
+
+
+class RunTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        (self.repo / "web").mkdir()
+        self.save("profile.json", {"browser": "open preview", "widths": [375],
+                  "groups": [{"key": key, "entries": ["/" + key], "states": ["open"],
+                              "operations": "read"} for key in ("shell", "sessions")],
+                  "writePaths": ["web"], "gates": ["make check"]})
+        # Retain the exact input needed to reproduce a precision-sensitive calculation.
+        (self.repo / "problems.json").write_text(
+            '[{"id":"M","group":"shell","severity":"misleads","problem":"wrong sum",'
+            '"decision":"correct sum","amount":0.100000000000000005},'
+            '{"id":"P","group":"shell","severity":"polish","problem":"label","decision":"align"}]'
+        )
+
+    def save(self, path, data):
+        (self.repo / path).write_text(json.dumps(data))
+
+    def command(self, *args, error=None):
+        result = subprocess.run([str(AUDIT), *args], cwd=self.repo, capture_output=True, text=True)
+        if error is None:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(error, result.stderr)
+        return result.stdout.strip()
+
+    def prepare(self, mode):
+        args = [] if mode == "review" else ["-problems", "problems.json"]
+        return Path(self.command("prepare", mode, "-profile", "profile.json", *args, "-out", "run"))
+
+    def test_review_coverage_and_evidence_readback(self):
+        run = self.prepare("review")
+        plan = json.loads((run / "plan.json").read_text())
+        self.assertEqual([s["key"] for s in plan], ["review.shell", "review.sessions", "coverage"])
+        self.command("packet", run, "coverage", error="waiting")
+        for s in plan[:2]:
+            key = s["key"]
+            packet = json.loads(self.command("packet", run, key))
+            self.assertEqual(packet["agentType"], "ui_audit_reviewer")
+            self.assertNotIn("make check", packet["prompt"])
+            self.save(packet["resultPath"], {"findings": [], "pagesOpened": []})
+            self.command("check", run, key, error="notCovered")
+            self.save(packet["resultPath"], {"findings": [], "pagesOpened": [], "notCovered": ["expired state"]})
+            self.command("check", run, key)
+        packet = json.loads(self.command("packet", run, "coverage"))
+        self.assertIn("review.sessions:gap:1", packet["prompt"])
+        visit = {"path": "/expired", "state": "expired", "widthGaps": [],
+                 "checks": [{"width": 375, "observation": "expired notice is visible", "artifact": "trace"}]}
+        self.save(packet["resultPath"], {"pagesOpened": [visit], "notCovered": [], "findings": [],
+                  "coverageBasis": "matched route and controls", "gapResolutions": [
+                      {"id": s["key"] + ":gap:1", "visit": "coverage:visit:1", "detail": "expired notice"}
+                      for s in plan[:2]]})
+        self.command("check", run, "coverage", error="evidence")
+        trace = run / "evidence/coverage/trace"
+        trace.write_text("observed expired notice")
+        self.command("check", run, "coverage")
+        self.command("check", run, "coverage")
+        self.command("finish", run)
+        trace.unlink()
+        self.command("finish", run, error="incomplete")
+
+    def test_failed_writer_stops_writes_and_verifier_gets_original_problems(self):
+        run = self.prepare("fix")
+        (self.repo / "problems.json").unlink()
+        packet = json.loads(self.command("packet", run, "fix.shell.main"))
+        self.assertIn('0.100000000000000005', packet["prompt"])
+        self.assertNotIn('"id": "P"', packet["prompt"])
+        self.command("packet", run, "fix.shell.polish", error="waiting")
+        self.save(packet["resultPath"], {"Gates": [{"COMMAND": "make check", "PASSED": False,
+                                                   "DETAIL": "private failure 42"}]})
+        self.command("check", run, "fix.shell.main", error="failure 42")
+        self.save(packet["resultPath"], {})
+        self.command("check", run, "fix.shell.main", error="failure 42")
+        self.command("packet", run, "fix.shell.polish", error="writes stopped")
+        packet = json.loads(self.command("packet", run, "verify.shell"))
+        self.assertIn('"id": "P"', packet["prompt"])
+        self.assertIn('0.100000000000000005', packet["prompt"])
+        self.assertNotIn("private failure", packet["prompt"])
+        self.assertNotIn("make check", packet["prompt"])
+        self.command("check", run, "verify.shell", "browser unavailable", error="browser unavailable")
+        self.command("finish", run, error="incomplete")
+        report = json.loads((run / "report.json").read_text())
+        self.assertEqual(report["counts"]["unverifiable"], 2)
+        self.assertIn("skipped", report["steps"][1]["error"])
+
+    def test_plan_only_and_missing_result(self):
+        self.command("review", "-profile", "profile.json", error="native agents")
+        plan = json.loads(self.command("review", "-profile", "none/../profile.json", "-plan=true", "-out", "run"))
+        self.assertEqual(plan[-1]["agentType"], "ui_audit_coverage")
+        self.assertFalse((self.repo / "run").exists())
+        run = self.prepare("verify")
+        self.command("finish", run, error="incomplete")
+        packet = json.loads(self.command("packet", run, "verify.shell"))
+        self.save(packet["resultPath"], {"items": [{"id": i, "status": "unverifiable",
+                  "detail": "browser offline", "checks": []} for i in ("M", "P")], "newFindings": []})
+        checked = run / "verify.shell.json"
+        checked.symlink_to(run / "missing")
+        self.command("check", run, "verify.shell", error="File exists")
+        checked.unlink()
+        self.command("check", run, "verify.shell")
+        saved = json.loads(checked.read_text())
+        self.save(checked, {**saved, "error": False})
+        self.command("finish", run, error="incomplete")
+        self.assertIn("invalid checked step error", json.loads((run / "report.json").read_text())["steps"][0]["error"])

@@ -1,0 +1,5 @@
+name = "ui_audit_coverage"
+description = "把各组的访问记录与源码对照，补查遗漏的页面和状态。"
+developer_instructions = """
+从主会话给出的 ui-audit 技能目录读取 SKILL.md 的共用审计方法和 references/steps/coverage.md。依据各组已提交的证据判断缺口。补走前核对限次操作是否已执行，逐项交回补查结论。
+"""

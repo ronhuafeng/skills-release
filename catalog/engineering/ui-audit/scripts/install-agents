@@ -1,0 +1,94 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Install the four UI audit roles for native Codex discovery."""
+
+import argparse
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+try:
+    import tomllib
+except ImportError:
+    sys.exit("install-agents requires Python 3.11 or later")
+
+
+ROLES = ("ui_audit_reviewer", "ui_audit_coverage", "ui_audit_fixer", "ui_audit_verifier")
+
+
+def install(config_dir):
+    agents = config_dir / "agents"
+    source = Path(__file__).resolve().parents[1] / "agents"
+    templates = {name: (source / f"{name}.toml").read_bytes() for name in ROLES}
+
+    config = config_dir / "config.toml"
+    if config.exists():
+        with config.open("rb") as stream:
+            declared = tomllib.load(stream).get("agents", {})
+        for name in ROLES:
+            if name in declared:
+                raise ValueError(f"{config} already declares agent {name}")
+
+    # Codex indexes a role by its TOML name and searches nested directories.
+    for existing in sorted(agents.rglob("*.toml")):
+        if not existing.is_file():
+            continue
+        with existing.open("rb") as stream:
+            try:
+                name = tomllib.load(stream).get("name")
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+                continue  # Codex skips invalid role files.
+        if isinstance(name, str) and name in templates and existing != agents / f"{name}.toml":
+            raise ValueError(f"role {name} already exists in {existing}")
+
+    missing = []
+    for name, content in templates.items():
+        target = agents / f"{name}.toml"
+        if target.is_file() and target.read_bytes() == content:
+            continue
+        if os.path.lexists(target):
+            raise ValueError(f"existing role differs from the template: {target}")
+        missing.append((target, content))
+
+    if missing:
+        agents.mkdir(parents=True, exist_ok=True)
+        # Publish complete files without overwriting a file created concurrently.
+        with TemporaryDirectory(dir=agents) as staging:
+            for target, content in missing:
+                staged = Path(staging) / target.stem
+                staged.write_bytes(content)
+                try:
+                    os.link(staged, target)
+                except FileExistsError:
+                    if not target.is_file() or target.read_bytes() != content:
+                        raise ValueError(f"role changed during installation: {target}") from None
+    print(f"Four ui-audit roles ready in {agents}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--project", type=Path, help="project root (default: current directory)")
+    scope.add_argument("--user", action="store_true", help="install in the user's Codex agents directory")
+    args = parser.parse_args()
+    if args.user:
+        config_dir = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
+    else:
+        project = (args.project or Path.cwd()).resolve()
+        if not project.is_dir():
+            parser.error(f"project directory does not exist: {project}")
+        config_dir = project / ".codex"
+        if not (config_dir / "agents").resolve().is_relative_to(project):
+            parser.error(f"project role directory resolves outside {project}")
+    try:
+        install(config_dir)
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
+
+
+if __name__ == "__main__":
+    main()

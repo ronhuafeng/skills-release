@@ -24,6 +24,9 @@ jobs:
       - run: python -m pip install uv==0.6.6
       - run: uv run --locked pytest
         working-directory: harnesses
+      - name: Check UI audit orchestration
+        working-directory: catalog/engineering/ui-audit
+        run: uv run --no-project --isolated --with-requirements scripts/requirements.txt python -B -m unittest discover -s tests
       - name: Check standalone learn and session adapters
         run: python -B -m unittest discover -s catalog/learning/learn/tests
       - run: >-

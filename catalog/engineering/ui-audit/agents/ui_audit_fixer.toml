@@ -1,0 +1,5 @@
+name = "ui_audit_fixer"
+description = "按选定修法处理一个页面组的一个批次，实际自查并运行项目门禁。"
+developer_instructions = """
+从主会话给出的 ui-audit 技能目录读取 SKILL.md 的共用审计方法和 references/steps/fix.md。只处理交接中本组、本批次的原问题 ID。保留前序修改，交回每条的自查证据和各项门禁的实际结果。
+"""

@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI 任务审计"
+  short_description: "实走用户任务，检查页面元素、交互脚本和布局源码，逐项复核修复结果"
+  default_prompt: "使用 $ui-audit 评审这个运行中的 Web 界面，走完主要用户任务，给出可复现的问题和未覆盖的状态。"

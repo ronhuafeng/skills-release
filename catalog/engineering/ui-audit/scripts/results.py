@@ -62,6 +62,14 @@ _finding = _object(
     fix=_text("Suggested repair. Use unknown when no repair can be justified."),
     shared={"type": "boolean", "description": "True if this cause affects several pages."},
 )
+_new_finding = _object(
+    **_finding["properties"],
+    origin=_text(
+        "introduced only with same-condition evidence from before the fixes; preexisting when that evidence shows the problem; otherwise unknown.",
+        ("introduced", "preexisting", "unknown"),
+    ),
+    originBasis=_text("The before-fix artifact or observation the origin rests on. Use an empty string for unknown."),
+)
 _review = _object(
     pagesOpened=_array(_visit, "Actual visits with resulting states and evidence. Use [] when none."),
     notCovered=_array(_string, "Name each missing route, state or width and explain why. Use [] when there are no gaps."),
@@ -103,7 +111,7 @@ SCHEMAS = {
     ),
     "verify": _object(
         items=_items("passed", "still-open", "unverifiable"),
-        newFindings=_array(_finding, "Issues discovered independently in addition to the original list. Give them new IDs. Use [] when none."),
+        newFindings=_array(_new_finding, "Issues discovered independently in addition to the original list. Give them new IDs. Leave out preexisting polish. Use [] when none."),
     ),
 }
 
@@ -296,3 +304,10 @@ def validate_result(job, result):
         for issue in job.get("issues", []):
             widths.update(issue.get("widths") or [])
         _validate_findings(job, widths, result["newFindings"])
+        for finding in result["newFindings"]:
+            key = finding["id"]
+            if finding["origin"] != "unknown" and not finding["originBasis"].strip():
+                raise ValueError(f"finding {key!r}: origin {finding['origin']} needs its before-fix evidence")
+            # Rounds converge only if checkers stop reporting old polish they did not look for.
+            if finding["origin"] == "preexisting" and finding["severity"] == "polish":
+                raise ValueError(f"finding {key!r}: leave preexisting polish out of a verification")

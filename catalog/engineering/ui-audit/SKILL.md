@@ -5,7 +5,7 @@ description: 审计可运行的 Web 界面。适用于按真实用户任务检�
 
 # UI 任务审计
 
-Codex 主会话按[原生调度说明](references/orchestration.md)选择模式并分派命名子代理。默认按组并行评审，收齐访问记录后补查。修复按组、批次串行写入，每步校验后再派下一位。写入结束后用新上下文按组独立复核。只要求复核时，直接从原问题清单开始。
+主会话按[运行步骤](references/run.md)准备运行，再按客户端派工：Codex 用[原生子代理](references/codex.md)，Claude Code 用 [Workflow](references/claude-code.md)。默认按组并行评审，收齐访问记录后补查。修复按组、批次串行写入，每步校验后再派下一位。写入结束后用新上下文按组独立复核。只要求复核时，直接从原问题清单开始。需要多轮修复时，按[轮次说明](references/rounds.md)决定修法并判断何时停止。
 
 收到单步任务的子代理只执行自己的[评审](references/steps/review.md)、[补查](references/steps/coverage.md)、[修复](references/steps/fix.md)或[复核](references/steps/verify.md)，按任务包指定的位置交回报告和证据。
 

@@ -23,8 +23,9 @@ def write_skill(path: Path, name: str = "sample", description: str = "Test skill
 
 def test_read_frontmatter_from_skill_dir(tmp_path: Path) -> None:
     skill = tmp_path / "sample"
-    write_skill(skill)
+    write_skill(skill, name="sample # catalog entry")
 
+    assert validate_identity(skill)["name"] == "sample"
     assert read_frontmatter(skill)["name"] == "sample"
     assert read_frontmatter(skill)["description"] == "Test skill."
 

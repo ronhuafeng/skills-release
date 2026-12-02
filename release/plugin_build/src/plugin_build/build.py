@@ -132,29 +132,23 @@ class PortablePackage:
 
 
 def build_from_head(repository: Path, destination: Path | None = None) -> PortablePackage:
-    authority = _load_source(repository)
-    return build_portable_package(
-        repository,
-        version=authority.manifest["version"],
-        source_commit=git_head(repository),
-        destination=destination or repository / "dist" / "plugins",
-    )
+    return build_portable_package(repository, destination=destination or repository / "dist" / "plugins")
 
 
 def build_portable_package(
     repository: Path,
     *,
-    version: str,
-    source_commit: str,
+    version: str | None = None,
+    source_commit: str | None = None,
     destination: Path,
 ) -> PortablePackage:
     repository = repository.resolve()
     destination = destination.resolve()
     _reject_destination(repository, destination)
-    commit = _require_commit(source_commit)
-    if commit != git_head(repository):
-        raise PackageError("identity_mismatch", "source commit does not match HEAD")
     authority = _load_source(repository)
+    commit = authority.commit
+    if source_commit is not None and _require_commit(source_commit) != commit:
+        raise PackageError("identity_mismatch", "source commit does not match HEAD")
     _require_clean(repository)
     try:
         metadata = read_committed_json(repository, SOURCE_METADATA)
@@ -169,6 +163,8 @@ def build_portable_package(
         "skills": list(authority.skills),
     }
     _validate_metadata_shape(metadata)
+    if version is None:
+        version = metadata["version"]
     if version != metadata["version"]:
         raise PackageError("identity_mismatch", "version does not match root Codex manifest")
     skills = authority.skills
@@ -263,11 +259,6 @@ def validate_zip(zip_path: Path) -> None:
 def repository_root(start: Path) -> Path:
     result = _git(start, "rev-parse", "--show-toplevel")
     return Path(result.stdout.decode().strip())
-
-
-def git_head(repository: Path) -> str:
-    result = _git(repository, "rev-parse", "HEAD")
-    return result.stdout.decode().strip().lower()
 
 
 def _plan_files(

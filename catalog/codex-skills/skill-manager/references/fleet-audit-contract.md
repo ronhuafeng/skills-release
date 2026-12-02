@@ -16,7 +16,7 @@ overall status, and independent host results with:
 
 - runtime compatibility and availability;
 - expected and observed enrollment ID, hostname, and username;
-- rendered and observed profile digests;
+- the SHA-256 digest of the in-memory profile projection;
 - accepted and observed source origin, revision, clean-worktree state, metadata,
   and revision-derived Skill tree object IDs;
 - repo path, canonical remote, worktree, and Git visibility evidence;
@@ -58,7 +58,7 @@ Preserve completed host evidence when another host is unavailable.
 Exit codes are `0`, `3`, `4`, and `2` respectively. When drift and incomplete
 evidence coexist, overall status is `incomplete`; host results retain both.
 
-Drift codes include `profile_drift`, `source_identity_drift`,
+Drift codes include `source_identity_drift`,
 `source_content_drift`, `source_metadata_invalid`, `repo_identity_mismatch`,
 `registry_drift`, `vendor_provenance_drift`, `repo_ownership_unknown`,
 `git_visibility_drift`, `identity_drift`, `runtime_unavailable`, `runtime_incompatible`,

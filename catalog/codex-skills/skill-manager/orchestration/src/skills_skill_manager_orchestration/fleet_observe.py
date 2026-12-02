@@ -65,7 +65,6 @@ class RepositoryEvidence:
 
 @dataclass(frozen=True)
 class HostEvidence:
-    profile_digest: str | None
     global_entries: tuple[Any, ...]
     sources: dict[str, SourceEvidence]
     repositories: dict[str, RepositoryEvidence]
@@ -368,7 +367,6 @@ def host_evidence_fingerprint(
     evidence: HostEvidence,
 ) -> str:
     facts: dict[str, Any] = {
-        "profile": evidence.profile_digest,
         "global_registry": _registry_entries_fingerprint(
             evidence.global_entries
         ),
@@ -400,7 +398,6 @@ def host_evidence_fingerprint(
 
 def observation_fingerprint(spec: HostAuditRequest) -> str:
     facts: dict[str, Any] = {
-        "profile": spec.profile_digest,
         "global_registry": registry_fingerprint(Path(spec.global_registry)),
         "sources": {},
         "repos": {},

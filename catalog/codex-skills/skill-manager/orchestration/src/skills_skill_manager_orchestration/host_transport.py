@@ -169,9 +169,7 @@ def incomplete_host_result(
         },
         "profile": {
             "path": spec.profile,
-            "desired_digest": spec.profile_digest,
-            "observed_digest": None,
-            "matches": False,
+            "projection_digest": spec.profile_digest,
         },
         "sources": source_results,
         "repos": repo_results,

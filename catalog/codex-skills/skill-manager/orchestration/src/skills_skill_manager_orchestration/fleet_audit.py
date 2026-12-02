@@ -219,9 +219,6 @@ def _capture_host_evidence(spec: HostAuditRequest) -> HostEvidence:
                     collector.tree_digest(source_paths[alias])
 
     evidence = HostEvidence(
-        # The runtime profile is an in-memory projection of the Fleet Manifest.
-        # Its configured compatibility path is not host authority or audit state.
-        profile_digest=spec.profile_digest,
         global_entries=global_entries,
         sources=sources,
         repositories=repositories,
@@ -253,17 +250,7 @@ def audit_host(spec: HostAuditRequest) -> dict[str, Any]:
         drift_codes.add("identity_drift")
         evidence_gaps.append("host enrollment identity")
 
-    observed_profile_digest = evidence.profile_digest
-    desired_profile_digest = spec.profile_digest
-    profile_matches = observed_profile_digest == desired_profile_digest
-    if not profile_matches:
-        drift_codes.add("profile_drift")
-    profile_result = {
-        "path": spec.profile,
-        "desired_digest": desired_profile_digest,
-        "observed_digest": observed_profile_digest,
-        "matches": profile_matches,
-    }
+    profile_result = {"path": spec.profile, "projection_digest": spec.profile_digest}
 
     manifest_sources = spec.sources
     source_results: dict[str, Any] = {}

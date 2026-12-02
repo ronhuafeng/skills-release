@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import subprocess
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from .build import MAX_COMPRESSED_BYTES, MAX_ENTRY_BYTES
 from .source import load_plugin_source
 
 
@@ -170,15 +173,25 @@ def main() -> int:
 
 
 def _built_package(repository: Path, commit: str, version: str, name: str) -> tuple[str | None, str | None, str | None]:
-    root = repository / "dist" / "plugins" / name
-    provenance_path = root / "assets" / "provenance.json"
     zip_path = repository / "dist" / "plugins" / f"{name}-{version}.zip"
-    if not provenance_path.is_file() or not zip_path.is_file():
+    if not zip_path.is_file():
         return None, None, None
-    provenance = _read_json(provenance_path)
-    if provenance.get("source_commit") != commit or provenance.get("version") != version:
+    if zip_path.stat().st_size > MAX_COMPRESSED_BYTES:
         return None, None, None
-    digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    data = zip_path.read_bytes()
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for member in ("plugin.json", "assets/provenance.json"):
+                if archive.namelist().count(member) != 1 or archive.getinfo(member).file_size > MAX_ENTRY_BYTES:
+                    return None, None, None
+                document = json.loads(archive.read(member))
+                if not isinstance(document, dict) or (document.get("name"), document.get("version")) != (name, version):
+                    return None, None, None
+                if member == "assets/provenance.json" and document.get("source_commit") != commit:
+                    return None, None, None
+    except (ValueError, zipfile.BadZipFile, RuntimeError):
+        return None, None, None
+    digest = hashlib.sha256(data).hexdigest()
     return commit, version, digest
 
 
@@ -244,14 +257,6 @@ def _status(
         zip_sha256=zip_sha256,
         surface=surface,
     )
-
-
-def _read_json(path: Path) -> dict:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ReleaseError("identity_mismatch", path.name)
-    return data
-
 
 
 if __name__ == "__main__":

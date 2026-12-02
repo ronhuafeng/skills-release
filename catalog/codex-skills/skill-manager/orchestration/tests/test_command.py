@@ -32,19 +32,8 @@ TEST_USERNAME = getpass.getuser()
 
 
 def run_command(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    private_commands = {
-        "plan": "_link-plan",
-        "apply": "_link-apply",
-        "vendor-plan": "_snapshot-plan",
-        "vendor-apply": "_snapshot-apply",
-    }
-    command_args = (
-        (private_commands[args[0]], *args[1:])
-        if args and args[0] in private_commands
-        else args
-    )
     return subprocess.run(
-        [sys.executable, "-m", "skills_skill_manager_orchestration", *command_args],
+        [sys.executable, "-m", "skills_skill_manager_orchestration", *args],
         cwd=cwd,
         text=True,
         capture_output=True,
@@ -83,7 +72,7 @@ def test_host_audit_request_accepts_duplicate_native_names_across_sources() -> N
         "tree_oid": "0" * 40,
     }
     request = {
-        "schema_version": 4,
+        "schema_version": 5,
         "host_id": "local",
         "enrollment_id": TEST_ENROLLMENT_ID,
         "hostname": TEST_HOSTNAME,
@@ -149,7 +138,7 @@ def test_plan_and_apply_run_outside_skills_repo_with_digest_binding(
 
     planned = run_command(
         outside,
-        "plan",
+        "_link-plan",
         "--request",
         str(request_path),
         "--artifact",
@@ -161,14 +150,14 @@ def test_plan_and_apply_run_outside_skills_repo_with_digest_binding(
     assert summary["actions"]["create"] == 1
 
     rejected = run_command(
-        outside, "apply", "--artifact", str(artifact_path), "--digest", "wrong"
+        outside, "_link-apply", "--artifact", str(artifact_path), "--digest", "wrong"
     )
     assert rejected.returncode == 3
     assert not registry.exists()
 
     applied = run_command(
         outside,
-        "apply",
+        "_link-apply",
         "--artifact",
         str(artifact_path),
         "--digest",
@@ -396,20 +385,20 @@ def test_apply_rejects_unapproved_remove_action(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     planned = run_command(
-        outside, "plan", "--request", str(request), "--artifact", str(artifact)
+        outside, "_link-plan", "--request", str(request), "--artifact", str(artifact)
     )
     summary = json.loads(planned.stdout)
     assert summary["destructive_approval_required"] is True
 
     rejected = run_command(
-        outside, "apply", "--artifact", str(artifact), "--digest", summary["digest"]
+        outside, "_link-apply", "--artifact", str(artifact), "--digest", summary["digest"]
     )
     assert rejected.returncode == 3
     assert (registry / "demo").is_symlink()
 
     applied = run_command(
         outside,
-        "apply",
+        "_link-apply",
         "--artifact",
         str(artifact),
         "--digest",
@@ -444,7 +433,7 @@ def test_plan_reports_unresolved_source_as_blocked(tmp_path: Path) -> None:
     outside.mkdir()
 
     result = run_command(
-        outside, "plan", "--request", str(request), "--artifact", str(artifact)
+        outside, "_link-plan", "--request", str(request), "--artifact", str(artifact)
     )
 
     assert result.returncode == 3
@@ -484,7 +473,7 @@ def test_plan_accepts_non_identity_frontmatter_fields(tmp_path: Path) -> None:
 
     result = run_command(
         tmp_path,
-        "plan",
+        "_link-plan",
         "--request",
         str(request),
         "--artifact",
@@ -526,7 +515,7 @@ def test_plan_rejects_unreadable_skill_identity(tmp_path: Path) -> None:
 
     result = run_command(
         tmp_path,
-        "plan",
+        "_link-plan",
         "--request",
         str(request),
         "--artifact",
@@ -546,7 +535,7 @@ def test_invalid_plan_request_has_stable_diagnostic(tmp_path: Path) -> None:
 
     result = run_command(
         outside,
-        "plan",
+        "_link-plan",
         "--request",
         str(request),
         "--artifact",
@@ -581,7 +570,7 @@ def test_plan_rejects_noncanonical_global_registry(tmp_path: Path) -> None:
 
     result = run_command(
         tmp_path,
-        "plan",
+        "_link-plan",
         "--request",
         str(request),
         "--artifact",
@@ -617,14 +606,14 @@ def test_apply_blocks_link_state_changed_after_plan(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     planned = run_command(
-        outside, "plan", "--request", str(request), "--artifact", str(artifact)
+        outside, "_link-plan", "--request", str(request), "--artifact", str(artifact)
     )
     digest = json.loads(planned.stdout)["digest"]
     registry.mkdir(parents=True)
     (registry / "unrelated").write_text("changed")
 
     applied = run_command(
-        outside, "apply", "--artifact", str(artifact), "--digest", digest
+        outside, "_link-apply", "--artifact", str(artifact), "--digest", digest
     )
 
     assert applied.returncode == 3
@@ -662,13 +651,13 @@ def test_apply_blocks_source_metadata_changed_after_plan(tmp_path: Path) -> None
         )
     )
     planned = run_command(
-        tmp_path, "plan", "--request", str(request), "--artifact", str(artifact)
+        tmp_path, "_link-plan", "--request", str(request), "--artifact", str(artifact)
     )
     digest = json.loads(planned.stdout)["digest"]
     metadata.write_text("policy:\n  allow_implicit_invocation: true\n")
 
     applied = run_command(
-        tmp_path, "apply", "--artifact", str(artifact), "--digest", digest
+        tmp_path, "_link-apply", "--artifact", str(artifact), "--digest", digest
     )
 
     assert applied.returncode == 3
@@ -699,13 +688,13 @@ def test_apply_blocks_profile_changed_after_plan(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     planned = run_command(
-        outside, "plan", "--request", str(request), "--artifact", str(artifact)
+        outside, "_link-plan", "--request", str(request), "--artifact", str(artifact)
     )
     digest = json.loads(planned.stdout)["digest"]
     profile.write_text("[global]\ninclude = []\n")
 
     applied = run_command(
-        outside, "apply", "--artifact", str(artifact), "--digest", digest
+        outside, "_link-apply", "--artifact", str(artifact), "--digest", digest
     )
 
     assert applied.returncode == 3
@@ -749,7 +738,7 @@ def test_vendor_plan_and_apply_create_managed_repo_snapshot(tmp_path: Path) -> N
     artifact = tmp_path / "vendor-plan.json"
 
     planned = run_command(
-        tmp_path, "vendor-plan", "--request", str(request), "--artifact", str(artifact)
+        tmp_path, "_snapshot-plan", "--request", str(request), "--artifact", str(artifact)
     )
 
     assert planned.returncode == 0, planned.stderr
@@ -764,7 +753,7 @@ def test_vendor_plan_and_apply_create_managed_repo_snapshot(tmp_path: Path) -> N
     }
     applied = run_command(
         tmp_path,
-        "vendor-apply",
+        "_snapshot-apply",
         "--artifact",
         str(artifact),
         "--digest",
@@ -839,7 +828,7 @@ def test_vendor_updates_clean_snapshot_when_source_changes(tmp_path: Path) -> No
         artifact = tmp_path / f"{stem}-plan.json"
         planned = run_command(
             tmp_path,
-            "vendor-plan",
+            "_snapshot-plan",
             "--request",
             str(request),
             "--artifact",
@@ -849,7 +838,7 @@ def test_vendor_updates_clean_snapshot_when_source_changes(tmp_path: Path) -> No
         summary = json.loads(planned.stdout)
         applied = run_command(
             tmp_path,
-            "vendor-apply",
+            "_snapshot-apply",
             "--artifact",
             str(artifact),
             "--digest",
@@ -902,12 +891,12 @@ def test_vendor_blocks_when_managed_snapshot_was_edited(tmp_path: Path) -> None:
     request.write_text(json.dumps(request_body))
     artifact = tmp_path / "create.json"
     planned = run_command(
-        tmp_path, "vendor-plan", "--request", str(request), "--artifact", str(artifact)
+        tmp_path, "_snapshot-plan", "--request", str(request), "--artifact", str(artifact)
     )
     digest = json.loads(planned.stdout)["digest"]
     assert (
         run_command(
-            tmp_path, "vendor-apply", "--artifact", str(artifact), "--digest", digest
+            tmp_path, "_snapshot-apply", "--artifact", str(artifact), "--digest", digest
         ).returncode
         == 0
     )
@@ -918,7 +907,7 @@ def test_vendor_blocks_when_managed_snapshot_was_edited(tmp_path: Path) -> None:
     drift_artifact = tmp_path / "drift.json"
     drift = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(request),
         "--artifact",
@@ -977,7 +966,7 @@ def test_vendor_replaces_matching_symlink_only_with_destructive_approval(
     artifact = tmp_path / "vendor.json"
 
     planned = run_command(
-        tmp_path, "vendor-plan", "--request", str(request), "--artifact", str(artifact)
+        tmp_path, "_snapshot-plan", "--request", str(request), "--artifact", str(artifact)
     )
     assert planned.returncode == 0, planned.stderr
     summary = json.loads(planned.stdout)
@@ -985,7 +974,7 @@ def test_vendor_replaces_matching_symlink_only_with_destructive_approval(
     assert summary["destructive_approval_required"] is True
     rejected = run_command(
         tmp_path,
-        "vendor-apply",
+        "_snapshot-apply",
         "--artifact",
         str(artifact),
         "--digest",
@@ -996,7 +985,7 @@ def test_vendor_replaces_matching_symlink_only_with_destructive_approval(
 
     applied = run_command(
         tmp_path,
-        "vendor-apply",
+        "_snapshot-apply",
         "--artifact",
         str(artifact),
         "--digest",
@@ -1046,7 +1035,7 @@ def test_unvendor_removes_only_clean_managed_snapshot_with_approval(
     create_request, create_artifact = write_request(create_profile, ["demo"], "create")
     create_plan = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(create_request),
         "--artifact",
@@ -1056,7 +1045,7 @@ def test_unvendor_removes_only_clean_managed_snapshot_with_approval(
     assert (
         run_command(
             tmp_path,
-            "vendor-apply",
+            "_snapshot-apply",
             "--artifact",
             str(create_artifact),
             "--digest",
@@ -1072,7 +1061,7 @@ def test_unvendor_removes_only_clean_managed_snapshot_with_approval(
     remove_request, remove_artifact = write_request(remove_profile, [], "remove")
     remove_plan = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(remove_request),
         "--artifact",
@@ -1084,7 +1073,7 @@ def test_unvendor_removes_only_clean_managed_snapshot_with_approval(
     assert summary["destructive_approval_required"] is True
     rejected = run_command(
         tmp_path,
-        "vendor-apply",
+        "_snapshot-apply",
         "--artifact",
         str(remove_artifact),
         "--digest",
@@ -1095,7 +1084,7 @@ def test_unvendor_removes_only_clean_managed_snapshot_with_approval(
 
     applied = run_command(
         tmp_path,
-        "vendor-apply",
+        "_snapshot-apply",
         "--artifact",
         str(remove_artifact),
         "--digest",
@@ -1139,7 +1128,7 @@ def test_vendor_rejects_request_source_that_differs_from_profile(
 
     result = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(request),
         "--artifact",
@@ -1198,7 +1187,7 @@ def test_vendor_ignores_strict_qualification_of_unrelated_profile_source(
 
     result = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(request),
         "--artifact",
@@ -1238,7 +1227,7 @@ def test_sync_rejects_vendor_alias_as_repo_symlink(tmp_path: Path) -> None:
 
     result = run_command(
         tmp_path,
-        "plan",
+        "_link-plan",
         "--request",
         str(request),
         "--artifact",
@@ -1279,7 +1268,7 @@ def test_vendor_apply_blocks_target_change_after_plan(tmp_path: Path) -> None:
     create_artifact = tmp_path / "create.json"
     created = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(request),
         "--artifact",
@@ -1289,7 +1278,7 @@ def test_vendor_apply_blocks_target_change_after_plan(tmp_path: Path) -> None:
     assert (
         run_command(
             tmp_path,
-            "vendor-apply",
+            "_snapshot-apply",
             "--artifact",
             str(create_artifact),
             "--digest",
@@ -1302,7 +1291,7 @@ def test_vendor_apply_blocks_target_change_after_plan(tmp_path: Path) -> None:
     update_artifact = tmp_path / "update.json"
     updated = run_command(
         tmp_path,
-        "vendor-plan",
+        "_snapshot-plan",
         "--request",
         str(request),
         "--artifact",
@@ -1313,7 +1302,7 @@ def test_vendor_apply_blocks_target_change_after_plan(tmp_path: Path) -> None:
 
     applied = run_command(
         tmp_path,
-        "vendor-apply",
+        "_snapshot-apply",
         "--artifact",
         str(update_artifact),
         "--digest",
@@ -1370,13 +1359,13 @@ def test_one_artifact_applies_global_and_repo_registries(tmp_path: Path) -> None
     outside.mkdir()
 
     planned = run_command(
-        outside, "plan", "--request", str(request), "--artifact", str(artifact)
+        outside, "_link-plan", "--request", str(request), "--artifact", str(artifact)
     )
     summary = json.loads(planned.stdout)
     assert planned.returncode == 0
     assert len(summary["registries"]) == 2
     applied = run_command(
-        outside, "apply", "--artifact", str(artifact), "--digest", summary["digest"]
+        outside, "_link-apply", "--artifact", str(artifact), "--digest", summary["digest"]
     )
 
     assert applied.returncode == 0, applied.stderr
@@ -2076,7 +2065,7 @@ discovery_path = "skills"
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["schema_version"] == 5
-    assert payload["hosts"][0]["schema_version"] == 4
+    assert payload["hosts"][0]["schema_version"] == 5
     assert payload["status"] == "converged"
     assert len(payload["hosts"]) == 1
     host = payload["hosts"][0]
@@ -2084,7 +2073,7 @@ discovery_path = "skills"
     assert host["status"] == "converged"
     assert host["drift_codes"] == []
     assert host["blockers"] == []
-    assert host["profile"]["matches"] is True
+    assert len(host["profile"]["projection_digest"]) == 64
     assert host["sources"]["shared"]["observed_revision"] == revision
     assert host["sources"]["shared"]["aliases"]["demo"][
         "observed_tree_oid"
@@ -2607,7 +2596,7 @@ def test_host_protocol_rejects_incomplete_versioned_request(
         cwd=tmp_path,
         input=(
             f'{{"schema_version":{HOST_PROTOCOL_VERSION},"operation":"audit",'
-            '"request":{"schema_version":4}}'
+            '"request":{"schema_version":5}}'
         ),
         text=True,
         capture_output=True,

@@ -27,6 +27,7 @@ from skills_skill_manager_orchestration.fleet_domain import (
     FleetManifest,
 )
 from skills_skill_manager_orchestration.fleet_protocol import HostAuditRequest
+from skills_skill_manager_orchestration.fleet_response import validate_host_audit_response
 from skills_skill_manager_orchestration.fleet_render import render_manifest_host
 from skills_skill_manager_orchestration.host_runtime import handle_host_request
 from skills_skill_manager_orchestration.host_transport import (
@@ -403,6 +404,19 @@ def test_host_audit_binds_identity_for_local_and_ssh_protocols(
         "matches": True,
         "errors": [],
     }
+
+
+def test_profile_digest_binds_projection_with_independent_placement_readback(tmp_path: Path) -> None:
+    manifest = _audit_manifest(tmp_path, transport="local", endpoint=None)
+    rendered = render_manifest_host(manifest, "target")
+    request = HostAuditRequest.from_manifest(manifest, "target", rendered)
+    Path(request.profile).write_text("unrelated local file")
+    result = audit_host(request)
+    assert result["profile"] == {"path": request.profile, "projection_digest": request.profile_digest}
+    validate_host_audit_response(result, expected_request=request)
+    result["profile"]["projection_digest"] = "0" * 64
+    with pytest.raises(FleetConfigError, match="profile digest does not match"):
+        validate_host_audit_response(result, expected_request=request)
 
 
 def test_host_audit_reports_missing_identity_before_reconciliation(

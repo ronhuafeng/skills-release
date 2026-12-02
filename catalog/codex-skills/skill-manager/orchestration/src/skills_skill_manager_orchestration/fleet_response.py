@@ -45,7 +45,7 @@ def validate_host_audit_response(
     context = _ResponseValidationContext.from_request(expected_request)
     _validate_runtime(payload["runtime"], context)
     identity = _validate_identity(payload["identity"], context)
-    profile = _validate_profile(payload["profile"], context)
+    _validate_profile(payload["profile"], context)
     global_registry, global_links = _validate_global_registry(
         payload["registries"],
         context,
@@ -68,7 +68,6 @@ def validate_host_audit_response(
     )
     if status == "converged":
         _validate_converged_response(
-            profile=profile,
             identity=identity,
             global_registry=global_registry,
             global_links=global_links,
@@ -189,15 +188,13 @@ def _validate_runtime(
 def _validate_profile(
     value: object,
     context: _ResponseValidationContext,
-) -> dict[str, Any]:
+) -> None:
     profile = _response_exact_table(
         value,
         "profile",
         {
             "path",
-            "desired_digest",
-            "observed_digest",
-            "matches",
+            "projection_digest",
         },
     )
     if _response_string(profile["path"], "profile.path") != context.request.profile:
@@ -206,20 +203,14 @@ def _validate_profile(
         )
     if (
         _response_digest(
-            profile["desired_digest"],
-            "profile.desired_digest",
+            profile["projection_digest"],
+            "profile.projection_digest",
         )
         != context.request.profile_digest
     ):
         raise FleetConfigError(
             "host audit response profile digest does not match request"
         )
-    _response_optional_digest(
-        profile["observed_digest"],
-        "profile.observed_digest",
-    )
-    _response_bool(profile["matches"], "profile.matches")
-    return profile
 
 
 def _validate_global_registry(
@@ -783,7 +774,6 @@ def _validate_status_consistency(
 
 def _validate_converged_response(
     *,
-    profile: dict[str, Any],
     identity: dict[str, Any],
     global_registry: dict[str, Any],
     global_links: dict[str, Any],
@@ -793,8 +783,6 @@ def _validate_converged_response(
 ) -> None:
     if identity["matches"] is not True or identity["errors"]:
         raise FleetConfigError("converged host audit response has identity drift")
-    if profile["matches"] is not True:
-        raise FleetConfigError("converged host audit response has profile drift")
     if global_registry["desired"] != global_registry["observed"]:
         raise FleetConfigError("converged host audit response has registry drift")
     if global_registry["errors"]:

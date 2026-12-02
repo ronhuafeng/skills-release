@@ -933,21 +933,6 @@ def _validated_sync_plan(
     )
 
 
-def revalidate_sync_plan(
-    artifact_path: Path,
-    expected_digest: str,
-    approve_destructive: bool,
-    *,
-    authority: AcceptedFleetRevision | None = None,
-) -> None:
-    _validated_sync_plan(
-        artifact_path,
-        expected_digest,
-        approve_destructive,
-        authority,
-    )
-
-
 def apply_sync_plan(
     artifact_path: Path,
     expected_digest: str,
@@ -1349,21 +1334,6 @@ def apply_vendor_plan(
         + len(plan.replace_symlink),
         "snapshots": len(snapshots),
     }
-
-
-def revalidate_vendor_plan(
-    artifact_path: Path,
-    expected_digest: str,
-    approve_destructive: bool,
-    *,
-    authority: AcceptedFleetRevision | None = None,
-) -> None:
-    _validated_vendor_plan(
-        artifact_path,
-        expected_digest,
-        approve_destructive,
-        authority,
-    )
 
 
 def _validate_vendor_artifact_paths(payload: dict[str, Any]) -> None:

@@ -42,36 +42,10 @@ def skill_md_path(skill_md_or_dir: Path | str) -> Path:
 
 
 def read_frontmatter(skill_md_or_dir: Path | str) -> dict[str, Any]:
-    skill_md = skill_md_path(skill_md_or_dir)
-    if not skill_md.exists():
-        return {}
     try:
-        handle = skill_md.open("r", encoding="utf-8", errors="replace")
-    except OSError:
+        return _load_frontmatter(skill_md_or_dir)
+    except ValueError:
         return {}
-    with handle:
-        first = handle.readline()
-        if first.strip() != "---":
-            return {}
-        lines: list[str] = []
-        for line in handle:
-            if line.strip() == "---":
-                break
-            lines.append(line.rstrip("\n"))
-    data: dict[str, Any] = {}
-    for line in lines:
-        if ":" not in line or line.startswith((" ", "\t")):
-            continue
-        key, value = line.split(":", 1)
-        key = key.strip()
-        value = value.strip().strip("\"'")
-        if value.lower() == "true":
-            data[key] = True
-        elif value.lower() == "false":
-            data[key] = False
-        else:
-            data[key] = value
-    return data
 
 
 def _load_frontmatter(skill_md_or_dir: Path | str) -> dict[str, Any]:

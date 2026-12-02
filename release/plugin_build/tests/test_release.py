@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import zipfile
 import subprocess
 import json
 from pathlib import Path
@@ -161,3 +163,23 @@ def test_release_reporting_does_not_require_optional_zip_metadata(tmp_path: Path
     repo, _commit = make_repo(tmp_path)
     (repo / "release/plugins/engineering/source.json").unlink()
     assert current_publication(repo).package_version == "0.1.0"
+
+
+def test_build_status_reads_identity_and_digest_from_same_zip(tmp_path: Path) -> None:
+    from plugin_build.build import build_from_head
+    from test_build import make_repo
+
+    repo, commit = make_repo(tmp_path)
+    package = build_from_head(repo)
+    (package.root / "assets/provenance.json").unlink()
+    report = current_publication(repo)
+    assert report.state == "package_built"
+    assert report.zip_sha256 == hashlib.sha256(package.zip_path.read_bytes()).hexdigest()
+
+    for name, provenance_commit in (("other", commit), (package.name, "0" * 40)):
+        with zipfile.ZipFile(package.zip_path, "w") as archive:
+            archive.writestr("plugin.json", json.dumps({"name": name, "version": package.version}))
+            archive.writestr("assets/provenance.json", json.dumps({
+                "name": package.name, "version": package.version, "source_commit": provenance_commit,
+            }))
+        assert current_publication(repo).zip_sha256 is None

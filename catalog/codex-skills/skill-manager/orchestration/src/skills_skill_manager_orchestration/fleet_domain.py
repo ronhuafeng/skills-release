@@ -14,7 +14,7 @@ import tomllib
 from skills_profile_toml import validate_skill_name
 
 FLEET_SCHEMA_VERSION = 5
-HOST_AUDIT_SCHEMA_VERSION = 4
+HOST_AUDIT_SCHEMA_VERSION = 5
 IMPLICIT_INVOCATION_MODES = {"default", "allow", "deny"}
 ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 GIT_OBJECT_ID_PATTERN = re.compile(r"^[0-9a-f]{40}$")

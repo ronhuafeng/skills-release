@@ -10,7 +10,7 @@ from .fleet_protocol import HostAuditRequest
 from .source_remote import inspect_source_revision
 
 
-HOST_PROTOCOL_VERSION = 6
+HOST_PROTOCOL_VERSION = 7
 RUNTIME_VERSION = "0.13.0"
 
 

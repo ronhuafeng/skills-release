@@ -20,7 +20,7 @@ SPEC = PACKAGE_ROOT / "packaging" / "skill-manager.spec"
     sys.platform != "darwin" or platform.machine() != "arm64",
     reason="the distributed runtime targets macOS arm64",
 )
-def test_bundle_rebuilds_identically_and_runs_schema_4_audit(tmp_path: Path) -> None:
+def test_bundle_rebuilds_identically_and_runs_fleet_audit(tmp_path: Path) -> None:
     build_environment = os.environ.copy()
     build_environment.pop("SKILL_MANAGER_CODESIGN_IDENTITY", None)
     build_environment.update(
@@ -78,8 +78,8 @@ def test_bundle_rebuilds_identically_and_runs_schema_4_audit(tmp_path: Path) -> 
     assert json.loads(identity.stdout) == {
         "artifact_name": "skill-manager-runtime",
         "artifact_version": "0.13.0",
-        "fleet_protocol_version": 4,
-        "host_protocol_version": 6,
+        "fleet_protocol_version": 5,
+        "host_protocol_version": 7,
         "identity_version": 1,
         "source_revision": "1" * 40,
         "target": {"architecture": "arm64", "platform": "macos"},
@@ -194,12 +194,12 @@ discovery_path = "."
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["schema_version"] == 5
-    assert payload["hosts"][0]["schema_version"] == 4
+    assert payload["hosts"][0]["schema_version"] == 5
     assert payload["status"] == "converged"
     host = payload["hosts"][0]
     assert host["status"] == "converged"
-    assert host["runtime"]["protocol_version"] == 4
-    assert host["profile"]["matches"] is True
+    assert host["runtime"]["protocol_version"] == 5
+    assert len(host["profile"]["projection_digest"]) == 64
     assert host["sources"]["shared"]["observed_revision"] == revision
     assert (
         host["sources"]["shared"]["aliases"]["demo"]["observed_tree_oid"]

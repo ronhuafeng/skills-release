@@ -13,10 +13,6 @@ func nullableValue[T any](value *protocolv2.Nullable[T]) (T, bool) {
 	return *value.Value, true
 }
 
-func newAppServerClient(cwd string, name string, title string) (*codexsdk.Client, error) {
-	return newAppServerClientForCommand(cwd, name, title, []string{"codex", "app-server", "--stdio"})
-}
-
 func newAppServerClientForCommand(cwd string, name string, title string, command []string) (*codexsdk.Client, error) {
 	return newAppServerClientForCommandWithNotifications(cwd, name, title, command, nil)
 }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "产品设计闭环"
+  short_description: "按用户任务设计、实现并实看验证页面与流程，默认独立复核"
+  default_prompt: "使用 $product-design-loop 设计并实现这个页面或流程，在真实界面里验证，并在交付前独立复核。"

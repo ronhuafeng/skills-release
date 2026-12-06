@@ -16,6 +16,7 @@ Make the asserted remediation depend on evidence, not on the benchmark answer. P
 |---|---|---|
 | Robust table reading | Insert title pages or repeat headers mid-table; original records survive | A header is not a finding; unread continuation cannot establish a missing row |
 | Evidence-based pairing | Same subject with a sanctioned alias and unique local relationship | Similar names, close identifiers, or equal specs with two plausible owners do not settle identity |
+| Domain vocabulary | An approved alias works in its authorized scope, with independently confirmed identity | The same alias outside that scope does not apply; explicitly different operations remain different; a literal-name rule rejects a different term even when conceptually equivalent |
 | Study coverage | Explicitly names one target or both targets under a rule permitting that scope | Same measurement repeated without a target is not proof of both; a separate report-count rule is not replaced by coverage |
 | Quantities and inspection | Read equivalent units/expressions where allowed; compare full specs or required intervals | Numeric equality with different units/roles and sampling below full inspection cannot pass |
 | Spatial/negative evidence | Original image shows a clear mark bound to the right role, or an actual branch path | Nearby signature/icon, opposite branch, unread area or placeholder is not proof |

@@ -1,0 +1,4 @@
+interface:
+  display_name: "审核检查器优化"
+  short_description: "从原件与业务规则出发，改进检查器、取证和独立参考"
+  default_prompt: "使用 $audit-checker-optimization，按给定条文、原件和运行记录诊断差异，只在有证据时改检查器或参考，列出需要业务确认的问题。"

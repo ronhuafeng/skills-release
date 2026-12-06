@@ -11,6 +11,8 @@ Start in the product checkout. Select review (read-only), probe (bounded evidenc
 
 ## 1. Fix the evaluation scope
 
+Use the project's existing alias, clarification, rule-authoring and independent-reference workflows when present. This skill coordinates them; it does not replace their source of truth, create another vocabulary or rule register, or feed checker results into a rule-rewrite step that only accepts approved decisions.
+
 Read repository instructions and pin the actual version of each relevant artifact: signed rules, separately approved working draft, checker/reader, model/OCR configuration, benchmark, and batch manifest. Identify each case by batch, file bytes (hash), rule ID and applicable scope. Include related documents and their part, role, dates and membership when needed. Same file bytes in two batches can yield different results. Same filename or suffix does not prove same file or part. Compare only like-for-like, and record when the older package or exact rule is not available.
 
 Inputs can be incomplete: use any provided originals, facts, feedback or run logs to shrink the uncertainty; do not fabricate missing evidence or halt unrelated work. Keep four distinct records:

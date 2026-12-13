@@ -68,7 +68,7 @@ const endpoint = await new Promise((done, fail) => {
     const found = seen.match(/DevTools listening on (ws:\S+)/);
     if (found) done(found[1]);
   });
-  setTimeout(() => fail(new Error("Chromium did not start")), 15000);
+  setTimeout(() => fail(new Error("Chromium did not start")), 15000).unref();
 });
 const socket = new WebSocket(endpoint);
 await new Promise((done) => socket.addEventListener("open", done));
@@ -99,7 +99,7 @@ const once = (method, ms = 15000) =>
       done(message.params);
     };
     listeners.push(listener);
-    setTimeout(() => done(null), ms);
+    setTimeout(() => done(null), ms).unref();
   });
 
 const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -136,6 +136,46 @@ if (login && login.path) {
   await afterLogin;
 }
 
+// Record measurements without deciding which differences are defects.
+function measurePeers(groups) {
+  const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+  function measure(name, elements) {
+    const members = elements.flatMap((el, index) => {
+      if (!visible(el)) return [];
+      const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
+      const { fontSize, fontWeight, lineHeight, padding, color, backgroundColor, gap } = getComputedStyle(el);
+      return [{ index, left, right, top, bottom, width, height, fontSize, fontWeight,
+        lineHeight, padding, color, backgroundColor, gap }];
+    });
+    const spread = {};
+    if (members.length >= 2) {
+      for (const key of ["left", "right", "top", "bottom", "width", "height"]) {
+        const values = members.map(row => row[key]);
+        spread[key] = Math.max(...values) - Math.min(...values);
+      }
+    }
+    return { name, count: members.length, spread, members };
+  }
+  if (groups) {
+    return Object.entries(groups).map(([name, selector]) =>
+      measure(name, [...document.querySelectorAll(selector)]));
+  }
+  // Same control position within sibling rows is a candidate group. Reviewers
+  // check the roles and split groups when rows have different layouts.
+  const rows = "li, tr, [role=listitem], [role=row]";
+  const lists = new Map();
+  for (const row of document.querySelectorAll(rows)) {
+    if (!lists.has(row.parentElement)) lists.set(row.parentElement, []);
+    const columns = lists.get(row.parentElement);
+    const controls = row.querySelectorAll("button, a[href], [role=button], input, select, textarea");
+    [...controls].filter(el => el.closest(rows) === row && visible(el))
+      .forEach((el, index) => (columns[index] ??= []).push(el));
+  }
+  return [...lists.values()].flatMap((columns, i) => columns.flatMap((elements, j) =>
+    elements.length > 1 ? [measure("list-" + (i + 1) + "-control-" + (j + 1), elements)] : []));
+}
+
 const MEASURE = `(() => {
   const SEL = ${JSON.stringify(sel)};
   const main = document.querySelector(SEL.main) || document.body;
@@ -166,6 +206,7 @@ const MEASURE = `(() => {
     firstTableTop: firstTable ? box(firstTable)[1] : null,
     firstAnswerTop: firstAnswer ? box(firstAnswer)[1] : null,
     typeCensus: sizes,
+    peerGroups: (${measurePeers.toString()})(${JSON.stringify(config.peers ?? null)}),
     tablesScrolling: wraps.map((w) => ({ over: w.scrollWidth - w.clientWidth, head: text(w.querySelector('thead') || w, 80) })).filter((t) => t.over > 0),
     tallRows: [...main.querySelectorAll('tbody tr')].filter((r) => !hidden(r)).map((r) => ({ h: Math.round(r.getBoundingClientRect().height), row: text(r, 50) })).filter((r) => r.h > 120).slice(0, 6),
     wrappedHeads: [...main.querySelectorAll('th')].filter((th) => th.getBoundingClientRect().height > 60).map((th) => text(th, 50)).slice(0, 8),
@@ -185,6 +226,7 @@ const shoot = async (label) => {
   for (const width of widths) {
     await size(width);
     await new Promise((r) => setTimeout(r, 150));
+    await evaluate("document.fonts.ready.then(() => true)");
     const metrics = await evaluate(MEASURE);
     const tile = width < 600 ? 1400 : 1000;
     const tiles = Math.min(4, Math.ceil(Math.max(1, metrics.pageHeight - offset) / tile));
@@ -236,6 +278,7 @@ writeFileSync(join(out, "report.json"), JSON.stringify(result, null, 1));
 const brief = (report) => Object.fromEntries(Object.entries(report).map(([width, m]) => [width, {
   title: m.title, url: m.url, pageHeight: m.pageHeight, pageOverflowX: m.pageOverflowX,
   firstTableTop: m.firstTableTop, firstAnswerTop: m.firstAnswerTop, typeCensus: m.typeCensus,
+  peerGroups: m.peerGroups.map(({name, count, spread}) => ({name, count, spread})),
   tablesScrolling: m.tablesScrolling, tallRows: m.tallRows, wrappedHeads: m.wrappedHeads, clippedText: m.clippedText,
   offscreen: m.offscreen, headings: m.headings.map((h) => `${h.tag} ${h.text} @${h.top}`),
   forms: m.forms.map((f) => ({ index: f.index, action: f.action, method: f.method, fields: f.fields.map((c) => `${c.name}=${c.value}${c.options ? ` (${c.options} options)` : ""}`), buttons: f.buttons.map((b) => b.label) })),
@@ -251,5 +294,5 @@ socket.close();
 // Chromium keeps writing its profile until it has exited; remove the profile only after that.
 const exited = new Promise((done) => browser.once("exit", done));
 browser.kill();
-await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
+await Promise.race([exited, new Promise((r) => setTimeout(r, 3000).unref())]);
 rmSync(browserProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

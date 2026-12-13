@@ -2,13 +2,14 @@
 
 import argparse
 import os
+import shlex
 from pathlib import Path
 import sys
 import tempfile
 
 import simplejson as json
 
-from results import SCHEMAS, validate_result
+from results import FIRST_LOOK, SCHEMAS, validate_first_look, validate_result
 from workflow import (
     SEVERITIES, build_plan, check_coverage_handoff, coverage_handoff, issue_fields,
     parse_issues, selected_groups, step_key, summarize, validate_profile, writable_dirs,
@@ -122,6 +123,23 @@ class Run:
     def result_path(self, step):
         return self.dir / "results" / (step_key(step) + ".json")
 
+    def first_look_path(self, step):
+        return self.dir / "results" / (step_key(step) + ".first-look.json")
+
+    def first_look_widths(self, step):
+        return list(dict.fromkeys(self.profile["widths"] + [
+            width for row in self.job(step)["issues"] for width in row.get("widths", [])
+        ]))
+
+    def check_first_look(self, step):
+        if step["role"] != "verify":
+            return
+        path = self.first_look_path(step)
+        if not path.is_file():
+            raise ValueError("missing independent first-look observations")
+        job = {**self.job(step), "widths": self.first_look_widths(step)}
+        validate_first_look(job, read_json(path))
+
     def outcome_path(self, step):
         return self.dir / (step_key(step) + ".json")
 
@@ -147,6 +165,7 @@ class Run:
             if saved.get("error"):
                 outcome["error"] = saved["error"]
             else:
+                self.check_first_look(step)
                 validate_result(self.job(step), saved.get("result"))
         except (ValueError, OSError) as error:
             outcome["error"] = str(error)
@@ -172,6 +191,14 @@ class Run:
                     break
         return reviews
 
+    def assignment(self, role, issue_id):
+        row = self.problems[issue_id]
+        if role == "fix":
+            return row
+        # Keep exact reproduction data, but leave recommendations and prior verdicts with the coordinator.
+        withheld = {"decision", "previous", "fix", "origin", "originbasis"}
+        return {k: v for k, v in row.items() if k.lower() not in withheld}
+
     def packet(self, step):
         if self.observed(step)[1]:
             raise ValueError(f"step {step_key(step)} already checked")
@@ -194,11 +221,29 @@ class Run:
         if cfg.get("network") or cfg.get("readPaths"):
             prompt.append("Legacy network and readPaths describe project needs. Native subagents inherit "
                           "the parent session's permissions; these fields do not grant access or change its sandbox.")
+        if role == "verify":
+            first = self.first_look_path(step)
+            if not first.exists():
+                cfg["widths"] = self.first_look_widths(step)
+                command = shlex.join([str(Path(self.skill) / "scripts/ui-audit"), "packet",
+                                      str(self.dir), step_key(step)])
+                prompt.extend([
+                    "Independent first look. Inspect the task before reading any issue or repair report. "
+                    "Record peer measurements, counterexamples and gaps. Avoid repeating limited actions. "
+                    "Save the first-look JSON at resultPath. Then, in this same role, fetch the final "
+                    "packet with the command below. Follow its prompt, schema and new resultPath. "
+                    "Only check the final result.",
+                    command, "Project profile:", pretty(cfg),
+                ])
+                return {"agentType": AGENTS[role], "phase": "first-look",
+                        "prompt": "\n".join(prompt), "schema": FIRST_LOOK, "resultPath": str(first)}
+            self.check_first_look(step)
+            prompt.append(f"Reconcile your saved observations in {first} with each original issue.")
         prompt.extend(["Project profile:", pretty(cfg)])
         if step.get("ids"):
             prompt.extend(["Original assigned problems and reproduction conditions. Cover the profile widths "
                            "and each problem's additional widths:",
-                           pretty([self.problems[i] for i in step["ids"]])])
+                           pretty([self.assignment(role, i) for i in step["ids"]])])
         if role == "coverage":
             prompt.extend(["Reconcile the following actual visits and numbered gaps against source:",
                            pretty(coverage_handoff(str(self.dir), reviews))])
@@ -222,6 +267,7 @@ class Run:
             job = self.job(step)
             failure = gate_failure(job["gates"], outcome["result"])
             if not failure:
+                self.check_first_look(step)
                 validate_result(job, outcome["result"])
                 if step["role"] == "coverage":
                     check_coverage_handoff(reviews, outcome, require_resolved=False)
@@ -422,7 +468,7 @@ def prepare(args, create):
         print(pretty(run.plan()))
         return
     instructions = {skill / "references" / "steps" / (s["role"] + ".md") for s in run.steps}
-    for path in [skill / "SKILL.md", *instructions]:
+    for path in [skill / "SKILL.md", skill / "references/visual-review.md", *instructions]:
         if not path.is_file():
             raise ValueError(f"missing skill instructions: {path}")
     if options.out:

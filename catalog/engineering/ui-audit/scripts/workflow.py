@@ -97,8 +97,15 @@ def validate_profile(profile):
     if fields.get("capture") is not None:
         # Settings for the bundled capture script, used when the project names no browser tool.
         out["capture"] = _fields(
-            fields["capture"], "base login submitAllow selectors", "capture"
+            fields["capture"], "base login submitAllow selectors peers", "capture"
         )
+    if "peers" in out.get("capture", {}):
+        peers = out["capture"]["peers"]
+        if not isinstance(peers, dict) or not peers or any(
+            not name.strip() or not isinstance(selector, str) or not selector.strip()
+            for name, selector in peers.items()
+        ):
+            raise ValueError("capture.peers requires named CSS selectors")
     if fields.get("network") is not None:
         network = _fields(fields["network"], "enabled allow_local_binding domains", "network")
         result = {}

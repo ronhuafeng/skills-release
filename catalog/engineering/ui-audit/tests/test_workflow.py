@@ -33,12 +33,16 @@ class InputAndPlanTests(unittest.TestCase):
             {"rules": "no submit"},
             {"readPaths": ["pages", "pages"]},
             {"gates": [], "write": ["src"]},
+            {"capture": {"peers": {"actions": ""}}},
+            {"capture": {"peers": []}},
             {"network": {"enabled": "true"}},
             {"network": {"domains": {"example/a": "deny"}}},
             {"groups": [group("orders"), group("orders")]},
         ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 validate_profile(dict(profile, **change))
+        capture = {"peers": {"rowActions": ".orders button"}}
+        self.assertEqual(validate_profile(dict(profile, capture=capture))["capture"], capture)
         network = {"enabled": False, "allow_local_binding": True, "domains": {"example.test": "deny"}}
         self.assertEqual(validate_profile(dict(profile, network=network))["network"], network)
         with tempfile.TemporaryDirectory() as tmp:

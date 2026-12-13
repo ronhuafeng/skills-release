@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workspace preferences</title>
+<style>
+* { box-sizing:border-box }
+body { --paper:#fff; --rule:#dae2e7; --ink:#102a3a; --accent:#006674; --quiet:#41566b;
+  margin:0; background:var(--paper); color:var(--ink); font:15px/1.4 system-ui }
+body:target { --paper:#14212e; --ink:#e9f4ff; --rule:#415368; --accent:#72e1ed; --quiet:#b8cce1 }
+main { max-width:820px; margin:auto; padding:16px }
+h1 { font-size:21px; margin:0 0 10px }
+h2 { font-size:16px; font-weight:650; margin:0 }
+section { padding:10px 0; border-top:1px solid var(--rule) }
+ul { padding:0; margin:0; list-style:none }
+li, header, .line { display:flex; align-items:center; gap:8px; min-height:44px; justify-content:space-between }
+button { font:600 14px system-ui; background:var(--paper); color:var(--accent); border:1px solid; border-radius:5px; padding:0 12px; min-height:40px }
+nav { display:flex; gap:8px }
+#alerts li { padding-inline:12px }
+#alerts li:last-child { padding-inline-start:16px }
+#devices span { display:flex; align-items:center; gap:8px }
+.dot { width:12px; height:12px; border-radius:50%; background:var(--accent) }
+#devices li:last-child .dot { position:relative; top:6px }
+#reports button, #people button { width:84px }
+@media (min-width:580px) and (max-width:680px) {
+  #reports li:last-child { padding-right:18px }
+}
+#billing h2 { font-weight:400 }
+small { font-size:14px; color:var(--quiet) }
+body:target #billing small { color:#425161 }
+#delivery { position:relative }
+#delivery button { position:absolute; right:0; bottom:12px }
+#delivery li + li { border-top:1px dashed var(--rule) }
+</style>
+<body id="night">
+<main>
+<header><h1>Preferences</h1><nav><button>Help</button><button>Export all</button></nav></header>
+<section id="files"><h2>Files</h2><ul>
+<li>Design archive<button>Open archive</button></li>
+<li>Log book<button>Open logs</button></li>
+</ul></section>
+<section id="alerts"><h2>Notifications</h2><ul>
+<li><span>Digest</span><small>Daily</small></li>
+<li><span>Mentions</span><small>Instant</small></li>
+</ul></section>
+<section id="devices"><h2>Devices</h2><ul>
+<li><span><i class="dot"></i>Laptop</span><small>Active</small></li>
+<li><span><i class="dot"></i>Tablet</span><small>Active</small></li>
+</ul></section>
+<section id="reports"><h2>Reports</h2><ul>
+<li>Sales<button>View</button></li>
+<li>Support<button>View</button></li>
+</ul></section>
+<section id="billing"><h2>Billing</h2><div class="line">Next invoice<small>Due in 5 days</small></div></section>
+<section id="delivery"><h2>Delivery</h2><ul>
+<li><span>Email</span><button aria-label="Edit email delivery">Edit</button></li>
+<li><span>SMS</span></li>
+</ul></section>
+<section id="people"><h2>Team</h2><ul>
+<li>Editors<button>Manage</button></li>
+<li>Guests<button>View</button></li>
+</ul></section>
+</main>
+</body>
+</html>

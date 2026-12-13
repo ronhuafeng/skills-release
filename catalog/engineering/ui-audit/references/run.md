@@ -35,7 +35,8 @@
   "login": {"path": "/login", "user": "preview", "userField": "#username",
             "passwordField": "#password", "secretFile": ".local/preview-password.txt"},
   "submitAllow": "/compare$",
-  "selectors": {"main": "main", "tableWrap": ".table-wrap", "answer": ".answers", "nav": "nav a"}
+  "selectors": {"main": "main", "tableWrap": ".table-wrap", "answer": ".answers", "nav": "nav a"},
+  "peers": {"orderActions": ".orders > li > button"}
 }
 ```
 
@@ -56,6 +57,7 @@
    ```
 
 2. 每一步由一位新角色执行：运行 `"$audit" packet "$run" "$key"` 取得该步的 `prompt`、`schema` 和 `resultPath`，按 `prompt` 操作，把原始 JSON 写到 `resultPath`，证据存入指定目录。复核尤其要用新上下文，修复者的报告留在主会话。各客户端如何分派见 [Codex](codex.md) 和 [Claude Code](claude-code.md)。
+   复核由同一位新角色分两次取包。首包只给任务条件和所需宽度，按首包要求写入独立观察或具体缺口。再次运行同一条 `packet` 命令取得原问题和最终结果格式。主会话只在最终结果写好后运行 `check`。将 profile 中的任务描述保持中性，不写入原结论。分步交接用于减少判断偏差，不提供文件访问隔离。
 3. 运行 `"$audit" check "$run" "$key"`。若仅缺字段或已有证据的路径写错，让原角色补正后重新校验，避免重放页面写入。若角色无法补正或退出且没有结果，用 `"$audit" check "$run" "$key" "实际失败原因"` 记录。明确回报的门禁失败会停止后续写入。写入停止后，按当前版本复核完整原清单。`"$audit" status "$run"` 列出每步的状态，不改变运行。
 4. 运行 `"$audit" finish "$run"`，按 `report.json` 交付原 ID 结论、新发现、证据和未覆盖范围。`incomplete` 返回非零。`complete` 表示所需步骤有结果，仍可能发现新问题或有原问题尚存。程序检查 ID、要求宽度、非空证据文件、补查结论、新发现的来源和门禁回报。页面可用性和修改效果以实际操作与独立观察为准。
 

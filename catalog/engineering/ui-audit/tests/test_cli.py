@@ -41,6 +41,45 @@ class RunTests(unittest.TestCase):
         args = [] if mode == "review" else ["-problems", "problems.json"]
         return Path(self.command("prepare", mode, "-profile", "profile.json", *args, "-out", "run"))
 
+    def final_packet(self, run):
+        first = json.loads(self.command("packet", run, "verify.shell"))
+        self.assertEqual(first["phase"], "first-look")
+        self.assertNotIn("wrong sum", first["prompt"])
+        self.assertNotIn("correct sum", first["prompt"])
+        self.assertNotIn('"id": "P"', first["prompt"])
+        self.save(first["resultPath"], {"checks": [], "widthGaps": [{"width": 375, "reason": "offline"}]})
+        final = json.loads(self.command("packet", run, "verify.shell"))
+        self.assertNotEqual(first["resultPath"], final["resultPath"])
+        self.assertIn("wrong sum", final["prompt"])
+        self.assertNotIn("correct sum", final["prompt"])
+        return final
+
+    def test_independent_look_covers_extra_widths_before_disclosure_and_survives_readback(self):
+        self.save("problems.json", [{"id": "A", "group": "shell", "problem": "private diagnosis",
+                  "widths": [624], "Previous": {"detail": "prior verdict"}, "decision": "private fix"}])
+        run = self.prepare("verify")
+        first = json.loads(self.command("packet", run, "verify.shell"))
+        self.assertIn("624", first["prompt"])
+        self.assertNotIn("private diagnosis", first["prompt"])
+        trace = run / "evidence/verify.shell/trace"
+        check = {"width": 375, "observation": "two controls, left spread 8px", "artifact": "trace"}
+        look = {"checks": [check], "widthGaps": []}
+        self.save(first["resultPath"], look)
+        self.command("packet", run, "verify.shell", error="nonempty")
+        trace.write_text("controls at 12px and 20px")
+        self.command("packet", run, "verify.shell", error="624")
+        look["widthGaps"].append({"width": 624, "reason": "viewport unavailable"})
+        self.save(first["resultPath"], look)
+        final = json.loads(self.command("packet", run, "verify.shell"))
+        self.assertIn("private diagnosis", final["prompt"])
+        for withheld in ("prior verdict", "private fix"):
+            self.assertNotIn(withheld, final["prompt"])
+        self.save(final["resultPath"], {"items": [{"id": "A", "status": "unverifiable",
+                  "detail": "missing 624px", "checks": []}], "newFindings": []})
+        self.command("check", run, "verify.shell")
+        trace.unlink()
+        self.command("finish", run, error="incomplete")
+
     def test_review_coverage_and_evidence_readback(self):
         run = self.prepare("review")
         plan = json.loads((run / "plan.json").read_text())
@@ -85,7 +124,7 @@ class RunTests(unittest.TestCase):
         self.save(packet["resultPath"], {})
         self.command("check", run, "fix.shell.main", error="failure 42")
         self.command("packet", run, "fix.shell.polish", error="writes stopped")
-        packet = json.loads(self.command("packet", run, "verify.shell"))
+        packet = self.final_packet(run)
         self.assertIn('"id": "P"', packet["prompt"])
         self.assertIn('0.100000000000000005', packet["prompt"])
         self.assertNotIn("private failure", packet["prompt"])
@@ -103,7 +142,7 @@ class RunTests(unittest.TestCase):
         self.assertFalse((self.repo / "run").exists())
         run = self.prepare("verify")
         self.command("finish", run, error="incomplete")
-        packet = json.loads(self.command("packet", run, "verify.shell"))
+        packet = self.final_packet(run)
         self.save(packet["resultPath"], {"items": [{"id": i, "status": "unverifiable",
                   "detail": "browser offline", "checks": []} for i in ("M", "P")], "newFindings": []})
         checked = run / "verify.shell.json"
@@ -122,11 +161,12 @@ class RoundTests(unittest.TestCase):
     save = RunTests.save
     command = RunTests.command
     prepare = RunTests.prepare
+    final_packet = RunTests.final_packet
 
     def test_status_and_next_round_from_a_verification(self):
         run = self.prepare("verify")
         self.assertEqual(self.command("status", run), "verify.shell\tnot started")
-        packet = json.loads(self.command("packet", run, "verify.shell"))
+        packet = self.final_packet(run)
         (run / "evidence/verify.shell/trace").write_text("sum still wrong")
         check = {"width": 375, "observation": "sum still wrong", "artifact": "trace"}
         finding = {"id": "verify.shell-1", "severity": "misleads", "path": "/shell", "state": "open",

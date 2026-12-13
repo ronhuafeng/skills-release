@@ -29,6 +29,7 @@ const step = (s) => `You are the ${s.agentType} role of a UI audit. Work only on
 1. Run: ${audit} packet ${run} ${s.key}
    It prints JSON with "prompt", "schema" and "resultPath". The "prompt" is your task: follow it exactly, including the skill files it tells you to read.
 2. Save your result as one JSON document at resultPath, valid against "schema".
+   For a first-look packet, repeat step 1 in this same agent and save the final result before checking.
 3. Run: ${audit} check ${run} ${s.key}
    If it reports a problem in your result (a missing field, an evidence path, an ID), correct the result and check again. Never repeat a page action or a form submission to do so. Stop after three attempts.
 4. If you cannot finish the step, record why: ${audit} check ${run} ${s.key} "<the actual reason>"

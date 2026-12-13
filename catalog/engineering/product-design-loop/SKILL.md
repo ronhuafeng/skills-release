@@ -1,6 +1,6 @@
 ---
 name: product-design-loop
-description: Design, prototype, review, implement, and validate user-facing product pages and flows through an evidence-driven repair loop across UI stacks. Use when the visible experience is what changes or is judged. Not for backend-only, test-only, CI, deployment, or infrastructure work, even when the repository's UI guidance mentions this Skill.
+description: Design, prototype, review, implement, and validate user-facing product pages and flows through an evidence-driven repair loop across UI stacks. Use for visible changes, screenshot critiques, visual acceptance and rechecks. Not for backend-only, test-only, CI, deployment, or infrastructure work, even when the repository's UI guidance mentions this Skill.
 ---
 
 # Product design loop
@@ -144,6 +144,14 @@ When the only representative data lives in a shared or customer environment:
 Do not record secrets or private data in screenshots, captures, logs or review
 material.
 
+## Visual review
+
+For every visual review, visible change and recheck, read and apply
+[Visual review](references/visual-review.md). Start with geometry and compare
+repeated elements even when they look correct. Report group measurements
+before judging the composition. For a screenshot critique, limit conclusions
+to visible evidence. For delivery, inspect the running candidate.
+
 ## Verify, challenge and repair
 
 Finish edits, formatting and generation before the evidence pass. Identify the
@@ -173,11 +181,15 @@ Before reporting delivery, dispatch one fresh reviewer when the client can run
 one and neither the project nor the user forbids it. Give the reviewer the
 goal, the scope list with its constraints, the designated design, the
 candidate, and either access to the running UI or screenshots of every changed
-state. Ask what could still make the user say the task is not done: missing
-scope, deviation from the design, unclear action or consequence, lost
-recovery, inaccessible interaction, visual inconsistency, wrong owner or
-unsupported proof. Prompt-only read-only instructions are not isolation; use a
-separate checkout or read-only tools when available.
+state. Use fresh context. Give the reviewer the same visual review procedure,
+constraints and permitted actions. Withhold your findings, proposed fixes and
+verdict. Have the reviewer first record independent measurements, counterexamples
+and gaps. Then give that same reviewer the original issues to reconcile by ID.
+Keep the repair report until after their verdict. Reuse observations for
+limited actions. Check for missing scope, unclear consequences, lost recovery,
+accessibility failures, shared defects and unsupported claims. A read-only
+prompt cannot isolate a reviewer. Use an isolated checkout or read-only tools
+when available. State any limits on independence.
 
 If no reviewer runs, write "self-review only" and the reason in the report.
 Never call a self-review independent.
@@ -197,7 +209,8 @@ environment.
 - **Delivery**: stop when every scope item is observed on the current candidate
   and no blocking finding remains.
 - **Probe**: stop when the decision question has discriminating evidence.
-- **Review**: stop when the assessment is complete; do not edit.
+- **Review**: finish after reporting comparisons, findings and coverage gaps.
+  Keep the reviewed surface unchanged.
 
 Evidence the session can still obtain is not unavailable: create the data,
 switch the account, run the existing check or visit the page before reporting.

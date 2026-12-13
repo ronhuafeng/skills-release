@@ -1,0 +1,19 @@
+{
+  "widths": [390, 624, 1024],
+  "capture": {
+    "peers": {
+      "File actions": "#files button",
+      "Notification labels": "#alerts span",
+      "Device rows": "#devices li",
+      "Device indicators": "#devices i",
+      "Device labels": "#devices span",
+      "Report actions": "#reports button",
+      "Section titles": "section h2",
+      "Notes": "small",
+      "Delivery rows": "#delivery li",
+      "Email edit": "#delivery button",
+      "Header actions": "header button",
+      "Team actions": "#people button"
+    }
+  }
+}

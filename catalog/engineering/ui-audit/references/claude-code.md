@@ -8,7 +8,7 @@ Claude Code 通过 engineering 插件发现本技能。主会话确定范围，�
 2. 读取 `<run>/plan.json`。
 3. 读取 `<skill_dir>/scripts/claude-workflow.js`，把全文作为 Workflow 的 `script` 传入：Workflow 只按路径加载工作目录内的脚本，插件目录不在其中。续跑时使用 Workflow 返回的脚本路径。`args` 为 `{"audit": "<skill_dir>/scripts/ui-audit", "run": "<run>", "plan": <plan.json 的内容>}`。
 
-脚本不读文件也不运行命令。每一步派一位新代理：它自己运行 `packet` 取得任务，按 `prompt` 操作，把结果写到 `resultPath`，再运行 `check`，直到通过或记录失败原因。程序校验仍由 `check` 完成，代理只回报该步是否通过。
+脚本不读文件也不运行命令。每一步派一位新代理：它自己运行 `packet` 取得任务，按 `prompt` 操作，把结果写到 `resultPath`。独立复核者先写首包观察，再在同一上下文按[交接步骤](run.md)取包核对原问题。写完最终结果后运行 `check`，直到通过或记录失败原因。程序校验仍由 `check` 完成，代理只回报该步是否通过。
 
 脚本的顺序与 Codex 相同：评审并行，全部结束后补查；修复每次一位写入者；任一修复步骤未通过校验或没有返回，后续写入全部停止；写入停止后按组并行复核。
 

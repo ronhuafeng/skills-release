@@ -36,12 +36,16 @@ def _array(item, description=None):
 _string = {"type": "string"}
 _check = _object(
     width={"type": "integer", "description": "Viewport width in pixels at which this result was observed."},
-    observation=_text("State or measured result actually observed at this width. Identify any different width used for the action."),
+    observation=_text("Observed state and peer measurements, or explain why no comparison was possible. Identify any different width used for the action."),
     artifact=_text("Relative path to a nonempty screenshot, inspection trace or measurement file created under this job's evidence directory."),
 )
 _width_gap = _object(
     width={"type": "integer", "description": "Required width at which this page state could not be checked."},
     reason=_text("Concrete reason this width could not be checked."),
+)
+FIRST_LOOK = _object(
+    checks=_array(_check, "Independent observations and measurements before reading the problem list."),
+    widthGaps=_array(_width_gap, "Account for every required width without an observation."),
 )
 _visit = _object(
     path=_text("Actual visited address including query parameters that identify the state. Omit secrets."),
@@ -219,6 +223,26 @@ def _validate_findings(job, widths, findings):
             raise ValueError(f"finding {key!r}: {exc}") from exc
 
 
+def _account_widths(job, record):
+    accounted = _validate_checks(job, job["widths"], record["checks"])
+    for gap in record["widthGaps"]:
+        width = gap["width"]
+        if type(width) is not int or width not in job["widths"] or width in accounted or not gap["reason"].strip():
+            raise ValueError(f"invalid, unexplained or repeated width gap {width}")
+        accounted.add(width)
+    for width in job["widths"]:
+        if width not in accounted:
+            raise ValueError(f"missing observation or gap at {width} px")
+
+
+def validate_first_look(job, record):
+    try:
+        Draft202012Validator(FIRST_LOOK).validate(record)
+    except ValidationError as exc:
+        raise ValueError(f"invalid first look at {exc.json_path}: {exc.message}") from exc
+    _account_widths(job, record)
+
+
 def _validate_review(job, result):
     pages = result["pagesOpened"]
     if not pages and result["findings"]:
@@ -233,15 +257,7 @@ def _validate_review(job, result):
         if not page["path"].strip() or not page["state"].strip() or not page["checks"]:
             raise ValueError("an observed page needs a path, state and checks")
         try:
-            accounted = _validate_checks(job, job["widths"], page["checks"])
-            for gap in page["widthGaps"]:
-                width = gap["width"]
-                if type(width) is not int or width not in job["widths"] or width in accounted or not gap["reason"].strip():
-                    raise ValueError(f"invalid, unexplained or repeated width gap {width}")
-                accounted.add(width)
-            for width in job["widths"]:
-                if width not in accounted:
-                    raise ValueError(f"missing observation or gap at {width} px")
+            _account_widths(job, page)
         except ValueError as exc:
             raise ValueError(f"visit {page['path']!r}: {exc}") from exc
     _validate_findings(job, job["widths"], result["findings"])

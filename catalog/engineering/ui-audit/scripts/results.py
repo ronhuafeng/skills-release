@@ -43,7 +43,13 @@ _width_gap = _object(
     width={"type": "integer", "description": "Required width at which this page state could not be checked."},
     reason=_text("Concrete reason this width could not be checked."),
 )
+_structure = _object(
+    task=_text("User goal, object, observable state and actual next action. Explain any limits."),
+    alternative=_text("Compare another path or removing a step. Which capability or recovery would be lost?"),
+    decision=_text("Would you keep this structure? Cite observed prominence and task evidence, or explain the evidence gap."),
+)
 FIRST_LOOK = _object(
+    structure=_structure,
     checks=_array(_check, "Independent observations and measurements before reading the problem list."),
     widthGaps=_array(_width_gap, "Account for every required width without an observation."),
 )
@@ -101,7 +107,7 @@ def _items(*statuses):
 
 
 SCHEMAS = {
-    "review": _review,
+    "review": _object(**_review["properties"], structure=_structure),
     "coverage": _object(
         **_review["properties"],
         gapResolutions=_array(_resolution, "Exactly one disposition for every numbered handoff gap. Use [] when there are none."),
@@ -235,15 +241,24 @@ def _account_widths(job, record):
             raise ValueError(f"missing observation or gap at {width} px")
 
 
+def _validate_structure(record):
+    for field, value in record["structure"].items():
+        if not value.strip():
+            raise ValueError(f"missing structure.{field} assessment or evidence gap")
+
+
 def validate_first_look(job, record):
     try:
         Draft202012Validator(FIRST_LOOK).validate(record)
     except ValidationError as exc:
         raise ValueError(f"invalid first look at {exc.json_path}: {exc.message}") from exc
+    _validate_structure(record)
     _account_widths(job, record)
 
 
 def _validate_review(job, result):
+    if job["role"] == "review":
+        _validate_structure(result)
     pages = result["pagesOpened"]
     if not pages and result["findings"]:
         raise ValueError("reported findings without any observed pages")

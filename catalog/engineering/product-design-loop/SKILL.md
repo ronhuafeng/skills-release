@@ -43,7 +43,35 @@ information, controls and layout:
 - When does the change take effect?
 - How does the user know it is done, or recover from failure?
 
-Do not mirror backend endpoints or table structures.
+Ask what users would lose without each surface or step. Reuse existing
+capabilities, remove unnecessary steps and automate only work the system
+can reliably perform without taking decisions away from users.
+
+## Challenge the structure before styling
+
+Before prescribing a layout, and again in independent review, record a short
+decision for each main task. For a narrow fix, limit this to the affected path.
+
+1. Start from the user's question. Identify the object, the state the user
+   must distinguish and the next useful action. Follow the primary label to
+   its destination. Separate what is permitted, configured and actually known.
+2. Compare adjacent paths to the same result. Try removing the page, a
+   section or an intermediate step. Identify duplicate decisions, internal
+   fields and details that can wait. Test the shortcut against an exception
+   such as lost access, identical names or an interrupted operation. Keep a
+   second path when it preserves a distinct task or recovery.
+3. Compare space and emphasis with task frequency and consequence. Check what
+   dominates the first screen, what requires scrolling and whether a rare
+   destructive action competes with the usual next step.
+4. Starting from the goal alone, would you choose this structure again?
+   Explain what to keep, combine, move or remove and cite the observed path
+   or state. Mark assumptions and inaccessible destinations as unverified.
+
+When the structure misleads or forces avoidable work, address it before
+polish. In review mode or outside the authorized scope, report the problem
+and the smallest viable alternative. Still inspect visual details, including
+groups that look aligned. A screenshot can show prominence and wording
+but cannot establish what a control does.
 
 ## Resolve the necessary context
 
@@ -105,10 +133,12 @@ Trace each affected control through the chain **user intent → control
 expression → code behavior → state change → result feedback**. A correctly
 named control whose behavior differs is a design defect.
 
-Before changing what a page shows, list the information an existing surface
-gives the user at the same decision point, such as the main web page for the
-same task. Do not ship less unless the user asked for it. Do not add features,
-members, settings or states the request did not call for.
+Organize information around users' questions and decisions. Do not mirror
+backend endpoints or database schemas. Show what matters now and whether
+action is needed without making users infer or calculate the current state.
+Compare existing surfaces at the same decision point. Remove repetition
+while preserving capabilities, decision-critical facts and access to details.
+Do not add unrequested features, members, settings or states.
 
 Apply the [design principles](references/design-principles.md) to wording,
 controls, layout and adaptation. Exercise constrained layouts according to the
@@ -147,7 +177,7 @@ material.
 ## Visual review
 
 For every visual review, visible change and recheck, read and apply
-[Visual review](references/visual-review.md). Start with geometry and compare
+[Visual review](references/visual-review.md). After the structure review, start the visual pass with geometry and compare
 repeated elements even when they look correct. Report group measurements
 before judging the composition. For a screenshot critique, limit conclusions
 to visible evidence. For delivery, inspect the running candidate.
@@ -183,8 +213,9 @@ goal, the scope list with its constraints, the designated design, the
 candidate, and either access to the running UI or screenshots of every changed
 state. Use fresh context. Give the reviewer the same visual review procedure,
 constraints and permitted actions. Withhold your findings, proposed fixes and
-verdict. Have the reviewer first record independent measurements, counterexamples
-and gaps. Then give that same reviewer the original issues to reconcile by ID.
+verdict. Have the reviewer first record their own structure decision,
+measurements, counterexamples and gaps. Then give the same reviewer the
+original issues to reconcile by ID.
 Keep the repair report until after their verdict. Reuse observations for
 limited actions. Check for missing scope, unclear consequences, lost recovery,
 accessibility failures, shared defects and unsupported claims. A read-only
@@ -223,6 +254,7 @@ Report:
   only observed items count as covered;
 - product-truth removals and user-accepted deviations from a designated design;
 - the candidate and the evidence that actually ran;
+- the structure decision and the user capability the chosen path preserves;
 - review findings and their disposition, or "self-review only" with the reason;
 - unverified limits, including user-waived checks.
 

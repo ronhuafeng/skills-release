@@ -47,7 +47,8 @@ class RunTests(unittest.TestCase):
         self.assertNotIn("wrong sum", first["prompt"])
         self.assertNotIn("correct sum", first["prompt"])
         self.assertNotIn('"id": "P"', first["prompt"])
-        self.save(first["resultPath"], {"checks": [], "widthGaps": [{"width": 375, "reason": "offline"}]})
+        unavailable = dict.fromkeys(("task", "alternative", "decision"), "Preview offline")
+        self.save(first["resultPath"], {"structure": unavailable, "checks": [], "widthGaps": [{"width": 375, "reason": "offline"}]})
         final = json.loads(self.command("packet", run, "verify.shell"))
         self.assertNotEqual(first["resultPath"], final["resultPath"])
         self.assertIn("wrong sum", final["prompt"])
@@ -64,6 +65,12 @@ class RunTests(unittest.TestCase):
         trace = run / "evidence/verify.shell/trace"
         check = {"width": 375, "observation": "two controls, left spread 8px", "artifact": "trace"}
         look = {"checks": [check], "widthGaps": []}
+        self.save(first["resultPath"], look)
+        self.command("packet", run, "verify.shell", error="structure")
+        look["structure"] = {"task": "Check the balance", "alternative": "History omits pending transfers", "decision": " "}
+        self.save(first["resultPath"], look)
+        self.command("packet", run, "verify.shell", error="structure.decision")
+        look["structure"]["decision"] = "Keep the balance above history to expose pending transfers"
         self.save(first["resultPath"], look)
         self.command("packet", run, "verify.shell", error="nonempty")
         trace.write_text("controls at 12px and 20px")
@@ -90,9 +97,10 @@ class RunTests(unittest.TestCase):
             packet = json.loads(self.command("packet", run, key))
             self.assertEqual(packet["agentType"], "ui_audit_reviewer")
             self.assertNotIn("make check", packet["prompt"])
-            self.save(packet["resultPath"], {"findings": [], "pagesOpened": []})
+            structure = dict.fromkeys(("task", "alternative", "decision"), "Expired session unavailable")
+            self.save(packet["resultPath"], {"structure": structure, "findings": [], "pagesOpened": []})
             self.command("check", run, key, error="notCovered")
-            self.save(packet["resultPath"], {"findings": [], "pagesOpened": [], "notCovered": ["expired state"]})
+            self.save(packet["resultPath"], {"structure": structure, "findings": [], "pagesOpened": [], "notCovered": ["expired state"]})
             self.command("check", run, key)
         packet = json.loads(self.command("packet", run, "coverage"))
         self.assertIn("review.sessions:gap:1", packet["prompt"])

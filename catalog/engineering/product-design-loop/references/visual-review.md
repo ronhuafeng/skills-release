@@ -4,6 +4,10 @@ Use this procedure when judging a screenshot, reviewing a running surface,
 accepting a visible change or rechecking a fix. In review mode report findings
 without editing. Use the project's preview, inspection tools and evidence limits.
 
+First [challenge the structure](../SKILL.md#challenge-the-structure-before-styling).
+Report that decision separately from the geometric and visual results below.
+Recheck the primary path and the exception that justified keeping a step.
+
 ## Establish coverage
 
 Start at the reported viewport, state and theme. Identify the candidate, role,

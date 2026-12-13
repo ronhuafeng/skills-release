@@ -229,7 +229,7 @@ class Run:
                                       str(self.dir), step_key(step)])
                 prompt.extend([
                     "Independent first look. Inspect the task before reading any issue or repair report. "
-                    "Record peer measurements, counterexamples and gaps. Avoid repeating limited actions. "
+                    "Challenge the structure, then record peer measurements, counterexamples and gaps. Avoid repeating limited actions. "
                     "Save the first-look JSON at resultPath. Then, in this same role, fetch the final "
                     "packet with the command below. Follow its prompt, schema and new resultPath. "
                     "Only check the final result.",

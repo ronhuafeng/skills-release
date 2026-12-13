@@ -111,16 +111,21 @@ class ResultTests(unittest.TestCase):
     def test_coverage_needs_observed_pages_or_explained_gaps(self):
         self.job["role"] = "review"
         result = {"pagesOpened": [], "notCovered": [], "findings": []}
+        self.check(result, "structure")
+        result["structure"] = dict.fromkeys(("task", "alternative", "decision"), "Preview role unavailable")
         self.check(result, "neither observed pages")
         result["notCovered"] = ["Preview role unavailable"]
         self.check(result)
         self.job["role"] = "coverage"
         coverage = dict(result, gapResolutions=[], coverageBasis=" ")
+        del coverage["structure"]
         self.check(coverage, "coverage comparison")
         self.check(dict(coverage, coverageBasis="Compared template role branch against account visits"))
         self.job["role"] = "review"
         page = {"path": "/accounts", "state": "Account A", "checks": [self.narrow], "widthGaps": []}
         result["pagesOpened"].append(page)
+        result["structure"] = {"task": "Switch accounts", "alternative": "Removing the picker hides B", "decision": "Keep it"}
+        self.check(dict(result, structure=dict(result["structure"], alternative="  ")), "structure.alternative")
         self.check(result, "900")
         page["widthGaps"].append({"width": 900, "reason": "Viewport unavailable"})
         self.check(result)
@@ -130,6 +135,7 @@ class ResultTests(unittest.TestCase):
     def test_schema_rejects_wrong_types_and_extra_or_missing_fields(self):
         self.job["role"] = "review"
         valid = {"pagesOpened": [], "notCovered": ["preview offline"], "findings": []}
+        valid["structure"] = dict.fromkeys(("task", "alternative", "decision"), "preview offline")
         for result in ({"pagesOpened": [], "findings": []}, dict(valid, approved=True), dict(valid, pagesOpened=None)):
             with self.subTest(result=result):
                 self.check(result, "invalid review result")

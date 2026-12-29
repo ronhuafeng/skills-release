@@ -1,4 +1,4 @@
 interface:
   display_name: "Context Reduce"
   short_description: "Simplify safe changes and check maintainer handoffs"
-  default_prompt: "Use $context-reduce to review this task without editing. Trace what a new maintainer would read, copy, do, and verify. Show where they could go wrong or need unrelated knowledge, and recommend the smallest safe change."
+  default_prompt: "Use $context-reduce to review this task without editing. Trace the shortest safe path for a new maintainer. Show what could lead them to repeat a mistake, what evidence could change the decision, and the smallest useful repair."

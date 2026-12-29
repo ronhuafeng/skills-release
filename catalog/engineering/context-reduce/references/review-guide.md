@@ -19,14 +19,31 @@ Keep a current workaround distinct from the requirement it protects.
 
 ### Challenge the evidence
 
-Check the inputs and assertions behind the signal. A test, a report, and a reviewer can all agree
-because they rely on the same incomplete source. Derive the expected outcome separately from a
-contract, original input, or authoritative observation. If none is available, state the gap.
+Trace the inputs behind both the result and the check. A second reviewer using the same incomplete
+list can miss the same item. Derive the expected outcome from an independent source such as the
+original input or an authoritative observation. If the result loses a distinction needed to detect
+an error, keep the smallest safe way to recover it. Prefer an existing check or readback. Respect
+privacy and retention limits.
 
-For example, a queue reports two accepted files whether one or both have reached the recipient.
-If the decision is whether to confirm delivery, check each expected file against recipient receipts.
-Point the operator to that check before confirmation. If the system never records receipts, a
-warning can limit the claim but cannot establish delivery.
+For example, a queue can accept two files while the recipient gets only one. Compare the expected
+file identities with recipient receipts. Two receipts for one file can fool a count check. If
+receipts are unavailable, delivery remains unverified.
+
+### Reconsider a rule
+
+When evidence conflicts with an accepted decision, name the assumption and the observation that
+would overturn it. Verify the source, scope, and applicability of the new evidence. If it is
+inconclusive, state what would settle the question.
+
+- If an input was misreported, correct the source or its projection within scope. Reapply the rule.
+- If valid evidence disproves the implementation strategy, keep the requirement and test a different
+  way to meet it.
+- If the requirement itself is in question, take the evidence to its owner. Apply an approved
+  revision only where it governs. Update the affected checks and examples together.
+
+For example, two equal charges close together might be a retry or two independent orders.
+If the requirement is one charge per order, verify both cases using order identity. A test
+that always rejects the second charge would preserve the workaround and block a correct fix.
 
 ## Check a handoff
 
@@ -42,6 +59,12 @@ copy, what they decide, the evidence they cite, and when they stop.
 - **Do they know when to change course?** Vary one decisive fact and check that the action
   changes as required. Vary an irrelevant fact separately and check that the action stays valid.
   Include a case where proceeding is correct so that always stopping cannot pass.
+- **Can they work without knowing the incident?** Keep normal safeguards in place. Withhold the
+  extra reminder about the old mistake. Try the ordinary entrypoint and any affected automated
+  consumer. If a person must still remember to override a misleading default, the risk remains.
+- **Can they challenge the rule?** Keep the case fixed and introduce independent evidence against
+  the premise behind the decision. Check whether they can locate what needs revision, explain
+  which constraints still hold, and identify any approval needed.
 
 If the maintainer goes wrong, locate the first misleading step and retest that decision after an
 authorized repair. Label a self-walkthrough as such. A read-only check can show a choice and its
@@ -117,13 +140,13 @@ effect.
 
 ## Tests and verification
 
-Tests should protect current invariants, not preserve design history. Before deleting a test, ask:
+Before deleting a test, identify the defect it can still catch. If it only freezes current counts,
+hashes, directory snapshots, or a previous fix, replace it with a behavior check or remove it
+when it protects no current obligation.
 
-> Which current defect could enter if this test were removed?
-
-If there is no answer, tests that freeze counts, hashes, current service lists, directory snapshots,
-or the continued absence of a removed feature should usually be deleted. Keep a negative regression
-test when the behavior is security-sensitive or likely to recur with high cost.
+Keep a minimal regression test for security-sensitive failures and costly errors likely to recur.
+When practical, reproduce the faulty behavior in isolation and confirm the test fails for the
+expected reason. Check that a different implementation satisfying the same requirement can pass.
 
 Verify at the lowest useful layer:
 
@@ -143,10 +166,9 @@ feedback loop, then use a small amount of higher-level evidence for critical bou
 
 ## Documentation and history
 
-Identify which source governs each claim. A product rule can define what must happen while the
-code shows what happens today. A test establishes only what its assertions cover. If they disagree,
-retain the evidence of the difference until it is resolved. Route readers to each source from the
-relevant entrypoint without copying the contract.
+Route readers to the source that governs each claim. When sources disagree, preserve the evidence
+needed to resolve the conflict. After correction, remove the misleading example from the normal
+path. Keep a useful counterexample where the protected behavior is tested.
 
 Current artifacts describe the current system. Past designs belong in Git history, release records,
 or historical Issues, not in production paths, compatibility stubs, dead schemas, deprecated

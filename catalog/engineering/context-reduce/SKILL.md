@@ -1,13 +1,14 @@
 ---
 name: context-reduce
-description: Reduce the engineering context needed to make and verify safe changes. Use for context reduction, over-design reviews, the shortest correct change path, lower maintenance overhead, or checking whether a new maintainer can act from repository guidance and examples alone. Find unnecessary, missing, or misleading context. Exclude ordinary code review, copy editing, and UI-only design.
+description: Reduce the engineering context needed to make and verify safe changes. Use for context reduction, over-design reviews, shorter change paths, lower maintenance overhead, or checking whether new maintainers can work independently. Find unnecessary, missing, or misleading context, including known mistakes that defaults or examples still spread. Exclude ordinary code review, copy editing, and UI-only design.
 ---
 
 # Reduce Engineering Context
 
-Help a maintainer with no handoff history make a correct decision, verify it, and recognize when
-the evidence is insufficient. Minimize what they must understand at once. Fewer lines, files, or
-abstractions alone do not prove improvement.
+Make the correct action easy to find and verify without handoff history. Minimize what a
+maintainer must understand at once. Fewer files or lines alone do not prove improvement.
+A fix should work even for someone who has never heard of the incident. Preserve enough
+evidence to challenge today's decision.
 
 ## Respect the request
 
@@ -24,16 +25,16 @@ abstractions alone do not prove improvement.
 ## Follow a real task
 
 Read the applicable repository instructions. For a local change, stay on its direct path.
-For a project-wide review, a change across artifacts, or a handoff check, use the
+For a project-wide review, a change across artifacts, a handoff check, or a disputed rule, use the
 [review guide](references/review-guide.md). When the user gives only a project, choose a small
 sample of frequent or high-consequence tasks from its current entrypoints. State what you sampled.
 
 1. Identify the outcome, the decision a maintainer must make, and the invariant that decides it.
 2. Start where that maintainer would start. Follow the first relevant example, the action it
    suggests, and the check used to accept the result. Note where they would need outside knowledge.
-3. Check that path against the authority for each claim. Distinguish what is required, what the
-   implementation does today, and what the evidence actually proves. Surface conflicts. Preserve
-   unresolved decisions for their owner.
+3. Check each claim against its authority. Distinguish the approved requirement, the current
+   implementation, and what the evidence proves. A counterexample to a workaround does not
+   by itself invalidate the requirement.
 
 Use relevant source, tests, active guidance, schemas, configuration, and metadata. Follow product
 or external authorities when the decision depends on them. Skip history, journals, old branches,
@@ -52,10 +53,10 @@ lead to a wrong decision.
 - **Misleading.** Show how a name, example, default, instruction, or success signal can support
   the wrong conclusion. Check what would happen if someone copied the pattern elsewhere.
 
-When a decision depends on a success signal, try to find two cases with the same signal that
-require different actions. Identify the smallest independent check that distinguishes them.
-Separate a proposed counterexample from one you reproduced. Never infer that a path is obsolete
-from its name, age, location, or complexity.
+When a decision depends on a success signal, look for two cases with the same signal that require
+different actions. Find the smallest independent check that can distinguish them even if the code,
+tests, and guidance share a mistaken assumption. Check whether the evidence is available when the
+decision is made or reviewed. Distinguish proposed counterexamples from reproduced ones.
 
 ## Simplify at the source
 
@@ -66,25 +67,29 @@ from the system that owns the state.
 
 - Keep a layer, tool, or gate when it protects a current invariant. Remove needless indirection
   and reliably derived state. Preserve irreplaceable observations and evidence needed for audits.
+  Never infer that a path is obsolete from its name, age, location, or complexity.
 - Give each fact one authority within its scope. Link to it at the decision point. Point to a
   tested example and specify which property transfers when copying the whole example is unsafe.
 - Preserve safety, privacy, destructive-operation boundaries, failure semantics, and consumer
   obligations. When replacing a path, remove superseded code, tests, configuration, documentation,
   and references together. Update direct consumers and verification entrypoints.
-- If the underlying behavior is defective and its repair is outside scope, make only authorized
-  guidance changes. Report the remaining defect and what would prove a fix.
+- For a known error, trace how the next person or caller could repeat it. Fix the source and
+  affected defaults, consumers, and examples within scope. If a warning is all you can change,
+  identify where the error can still propagate and what would prove a fix.
 
 ## Verify and report
 
-Test stable properties at the lowest useful layer. Keep a few end-to-end checks for critical
-outcomes. When guidance affects a decision, use the
-[handoff checks](references/review-guide.md#check-a-handoff) to test what someone would do,
-including when to stop.
+Test the protected behavior at the lowest useful layer. Keep a few end-to-end checks for critical
+outcomes. For a known error, use a safe reproduction of the ordinary path without coaching.
+Check whether the fix prevents the failure, detects it before action, or only warns about it.
+Verify that a valid alternative still works. Use the
+[handoff checks](references/review-guide.md#check-a-handoff) when guidance affects a decision.
 
 Lead with the answer to the user's task. Order findings by impact. For each, connect the evidence
 and affected decision to the owning artifact, smallest repair, and verification. Use stable IDs
 when useful for follow-up. Keep an ID attached to the same issue across revisions.
 
+For disputed rules, state what evidence would change the conclusion and who can revise the rule.
 For applied changes, give the resulting path, what was removed or clarified, the invariants checked,
 and any changed reusable facts. Distinguish a fixed cause from a reduced risk. Name unresolved
 conflicts, untested paths, and limits on what the evidence proves.

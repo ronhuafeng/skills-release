@@ -1,26 +1,51 @@
 # Engineering Context Review Guide
 
-This guide identifies and reduces the context surface of an engineering system. It does not
-prescribe a language, project structure, or test framework. Reducing the number of files or other
-artifacts is not itself success.
+## Choose a path through the project
 
-## Context surface
+Follow a task from its normal entrypoint to a decision and its verification. In a broad review,
+sample distinct paths, such as changing a rule and deciding whether a release is safe. Prefer
+places where an error can look like success. Follow dependencies across modules only while they
+affect the decision. Use the sections below that apply to the path.
 
-The context surface of a behavior is everything a maintainer must understand at the same time to
-change and verify that behavior safely:
+### Check what a maintainer will copy
 
-- concepts and domain vocabulary;
-- source, documentation, tests, schemas, configuration, and metadata;
-- authorities, identities, states, and exceptional failure paths;
-- abstraction layers, indirect dependencies, and implicit control flow;
-- compatibility rules or historical facts that still affect current behavior.
+Try the search terms a newcomer would use. Compare the first plausible example with the current
+requirement and the assertions that exercise it. Which assumption about the input, environment,
+or caller would travel with a copy? Try another instance where that assumption does not hold.
 
-The goal is to keep local decisions local without weakening correctness. The following relationship
-describes direction only; it is not a scoring formula:
+Fix a misleading default, name, or example where possible. If the example is valid only in its
+original scope, point to the reusable part and its test at the place where someone chooses it.
+Keep a current workaround distinct from the requirement it protects.
 
-```text
-engineering quality ~= correctness guarantees / required context
-```
+### Challenge the evidence
+
+Check the inputs and assertions behind the signal. A test, a report, and a reviewer can all agree
+because they rely on the same incomplete source. Derive the expected outcome separately from a
+contract, original input, or authoritative observation. If none is available, state the gap.
+
+For example, a queue reports two accepted files whether one or both have reached the recipient.
+If the decision is whether to confirm delivery, check each expected file against recipient receipts.
+Point the operator to that check before confirmation. If the system never records receipts, a
+warning can limit the claim but cannot establish delivery.
+
+## Check a handoff
+
+Choose the check that supports the claim. Use a person or agent without the handoff history when
+independence matters. Give them only the goal, normal access, and necessary inputs. Keep the
+expected answer and reference path out of the task. Observe what they consult first, what they
+copy, what they decide, the evidence they cite, and when they stop.
+
+- **Can they find the answer?** Replay the task from its usual entrypoint. To claim improvement,
+  compare equivalent attempts before and after the change. Note any hints or prior exposure.
+- **Can they apply the rule elsewhere?** Use a new task with the same underlying requirement and
+  different surface details. Repeating an example from the guidance tests lookup alone.
+- **Do they know when to change course?** Vary one decisive fact and check that the action
+  changes as required. Vary an irrelevant fact separately and check that the action stays valid.
+  Include a case where proceeding is correct so that always stopping cannot pass.
+
+If the maintainer goes wrong, locate the first misleading step and retest that decision after an
+authorized repair. Label a self-walkthrough as such. A read-only check can show a choice and its
+justification. It cannot prove the operation succeeded.
 
 ## Architecture and control flow
 
@@ -43,9 +68,9 @@ environment-dependent branches, and hidden hooks obscure the real control flow. 
 wiring unless a current requirement proves the indirection necessary. Explicit code may be longer
 while requiring less implicit knowledge.
 
-Compatibility is a product capability, not free insurance. Keep a redirect, alias, deprecated API,
-fallback, or old format only when it has a current consumer, support period, owner, and verification
-entrypoint.
+Before removing a redirect, alias, deprecated API, fallback, or old format, check current consumers
+and support commitments. Identify who owns compatibility and how to verify it. Missing records
+alone cannot establish that support has ended.
 
 ## Code, schemas, and configuration
 
@@ -108,9 +133,9 @@ integration   exercise representative boundaries
 E2E           prove a few key outcomes
 ```
 
-Pure logic can cover the complete rule set. Integration tests prove critical wiring and fail-closed
-paths. E2E or live evidence proves a small number of consumer-visible outcomes; it should not repeat
-every permutation from lower layers.
+Read what the test actually executes and asserts. Use integration tests for critical wiring and
+failure paths. For end-to-end checks, identify simulated boundaries before drawing conclusions
+about real outcomes. Avoid repeating every permutation from lower layers.
 
 Fast verification is an architectural property. If a local change can be verified only through a
 broad, slow E2E run, the system forces maintainers to understand a wider scope. Preserve a narrow
@@ -118,9 +143,10 @@ feedback loop, then use a small amount of higher-level evidence for critical bou
 
 ## Documentation and history
 
-Give each concept one canonical authority. A `README` or index routes to that authority instead of
-copying its content. Comments, test literals, configuration, and supporting documents must not become
-an implicit second contract.
+Identify which source governs each claim. A product rule can define what must happen while the
+code shows what happens today. A test establishes only what its assertions cover. If they disagree,
+retain the evidence of the difference until it is resolved. Route readers to each source from the
+relevant entrypoint without copying the contract.
 
 Current artifacts describe the current system. Past designs belong in Git history, release records,
 or historical Issues, not in production paths, compatibility stubs, dead schemas, deprecated
@@ -132,20 +158,6 @@ released capability.
 
 Indexes route. When deletion has removed the ambiguity, do not fill the gap with another summary,
 term, classification, template, or migration note.
-
-## Five review questions
-
-Ask these questions for each candidate:
-
-1. Which current invariant does it protect?
-2. Which concepts, files, states, exceptional paths, or indirect dependencies does it add?
-3. Can a stable property be tested instead of enumerating today's instances?
-4. Can the source of complexity be deleted instead of adding a validator, wrapper, document, or test?
-5. Can a new maintainer find the correct path near the target and complete narrow verification?
-
-A removal is not valid context reduction if it weakens a consumer-visible outcome, identity,
-freshness, authority, effect ownership, failure semantics, a safety boundary, external compatibility,
-or authoritative readback.
 
 ## Clean up experiments
 

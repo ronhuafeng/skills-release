@@ -18,7 +18,7 @@ This map explains how the main Skills relate. It is not a second catalog.
 |-----|-------|
 | Install project-scoped Codex specialist agents | [`engineering-agent-kit`](catalog/engineering/engineering-agent-kit/) |
 | Plan an ordered delivery path | [`plan-issue-roadmap`](catalog/engineering/plan-issue-roadmap/) |
-| Reduce unnecessary engineering context | [`context-reduce`](catalog/engineering/context-reduce/) |
+| Simplify engineering changes or check whether a new maintainer can work independently | [`context-reduce`](catalog/engineering/context-reduce/) |
 | Remove replaced implementation paths | [`prune-legacy`](catalog/engineering/prune-legacy/) |
 | Define and audit live evidence | [`live-story-review`](catalog/engineering/live-story-review/) and [`live-gate-review`](catalog/engineering/live-gate-review/) |
 | Check stateful and concurrent designs | [`model-with-tla`](catalog/engineering/model-with-tla/) |

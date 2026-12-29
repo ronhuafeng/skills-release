@@ -21,7 +21,7 @@ The five canonical templates live in this Skill's templates/ directory:
 - interaction_designer.toml — control semantics, layout, evidence comparison, and accessibility.
 - ui_engineer.toml — authorized implementation, design system, and behavior validation.
 - quality_reviewer.toml — independent acceptance and evidence review.
-- context_maintainer.toml — remove unnecessary engineering context without weakening correctness.
+- context_maintainer.toml — simplify safe changes and check whether new maintainers can act on the available evidence.
 
 These templates are **Agent roles, not five new Skills**. The named $... Skills supply methods; the Agent owns judgment and handoff.
 
@@ -39,7 +39,7 @@ Copying a template is not permission to activate agents, change product code, ru
 ## Invocation boundaries
 
 - $radical-kiss-ui and $prune-legacy have explicit invocation policies. A template does not override them: require the user's explicit invocation where necessary.
-- $context-reduce without confirmed findings starts read-only; installing the role does not authorize apply.
+- $context-reduce keeps reviews read-only. Only a user request for changes authorizes edits within its scope.
 - $live-story-review and $live-gate-review require accepted contract and evidence prerequisites, and do not authorize live or paid operations.
 - $apple-design and $emil-design-eng are external Skills, not bundled here. Their availability must be checked.
 - The target project owns design references and tool requirements. Templates do not select a design tool.

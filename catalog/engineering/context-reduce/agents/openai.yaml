@@ -1,4 +1,4 @@
 interface:
   display_name: "Context Reduce"
-  short_description: "Reduce context without weakening correctness"
-  default_prompt: "Use $context-reduce to review, without writing, what a maintainer must understand for one engineering change. Identify what can be removed or consolidated without weakening current behavior or correctness."
+  short_description: "Simplify safe changes and check maintainer handoffs"
+  default_prompt: "Use $context-reduce to review this task without editing. Trace what a new maintainer would read, copy, do, and verify. Show where they could go wrong or need unrelated knowledge, and recommend the smallest safe change."

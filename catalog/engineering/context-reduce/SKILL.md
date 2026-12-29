@@ -53,10 +53,12 @@ lead to a wrong decision.
 - **Misleading.** Show how a name, example, default, instruction, or success signal can support
   the wrong conclusion. Check what would happen if someone copied the pattern elsewhere.
 
-When a decision depends on a success signal, look for two cases with the same signal that require
-different actions. Find the smallest independent check that can distinguish them even if the code,
-tests, and guidance share a mistaken assumption. Check whether the evidence is available when the
-decision is made or reviewed. Distinguish proposed counterexamples from reproduced ones.
+When a decision depends on a success signal, look for two cases with the same signal that
+require different actions. Find the smallest
+[independent check](references/review-guide.md#challenge-the-evidence) that distinguishes them
+even if the code, tests, and guidance share a mistaken assumption. Check whether the evidence
+is available when the decision is made or reviewed. Distinguish proposed counterexamples from
+reproduced ones.
 
 ## Simplify at the source
 

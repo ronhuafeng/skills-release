@@ -19,15 +19,25 @@ Keep a current workaround distinct from the requirement it protects.
 
 ### Challenge the evidence
 
-Trace the inputs behind both the result and the check. A second reviewer using the same incomplete
-list can miss the same item. Derive the expected outcome from an independent source such as the
-original input or an authoritative observation. If the result loses a distinction needed to detect
-an error, keep the smallest safe way to recover it. Prefer an existing check or readback. Respect
-privacy and retention limits.
+What error could pass this check, and what observation would expose it? Trace the inputs to both
+the result and the check. Two reviewers using the same incomplete list can miss the same item.
+Derive the expected outcome from the original input or an independent authoritative observation.
+If the result loses a distinction needed to detect an error, keep the smallest safe way to recover
+it. Prefer an existing check or readback. Respect privacy and retention limits.
 
-For example, a queue can accept two files while the recipient gets only one. Compare the expected
-file identities with recipient receipts. Two receipts for one file can fool a count check. If
-receipts are unavailable, delivery remains unverified.
+When a check claims all items were processed, identify the smallest unit that can go missing
+independently. Check how each expected input was handled, including permitted merges or exclusions.
+
+For example, compare the original file identities with recipient receipts. Two receipts for one
+file can hide a missing file. If one bundle can carry both files, try omitting the second while
+keeping the bundle ID and success status. Can the check distinguish this from a valid bundle
+containing both? If only the bundle's arrival is observable, file delivery remains unverified.
+
+To challenge a decision, vary one fact at a time. If conflicting records must be rejected,
+reversing their order must still lead to rejection. If reuse requires a successful run, keep the
+output file identical and compare normal completion with failure after the write. Follow the
+decision into any affected report, cache, or resumed run. Where can a rejected result still
+count as a success?
 
 ### Reconsider a rule
 
@@ -145,8 +155,13 @@ hashes, directory snapshots, or a previous fix, replace it with a behavior check
 when it protects no current obligation.
 
 Keep a minimal regression test for security-sensitive failures and costly errors likely to recur.
-When practical, reproduce the faulty behavior in isolation and confirm the test fails for the
-expected reason. Check that a different implementation satisfying the same requirement can pass.
+When practical, reproduce the fault in isolation. If a plausible partial fix could fool the
+test, try it there too. Confirm that the test rejects each faulty version for the intended
+reason and accepts a different implementation that meets the requirement.
+
+When a test changes several facts together, try separating them. For exact identifiers, comparing
+`A-7` with `a7` can miss code that ignores case or code that strips punctuation. Compare `A-7`
+with `a-7` and `A7` separately. Keep an exact match that must succeed.
 
 Verify at the lowest useful layer:
 
